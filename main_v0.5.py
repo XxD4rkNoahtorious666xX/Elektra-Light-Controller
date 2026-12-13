@@ -1,0 +1,312 @@
+import customtkinter as ctk
+import tkinter as tk
+from tkinter import messagebox
+import json, math, time, random, copy, uuid
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parent
+DATA=ROOT/'data.json'
+ROLES=['Pan','Pan Fine','Tilt','Tilt Fine','Dimmer','Fargehjul','Gobo','Shutter','Strobe','Motorhastighet','Rød','Grønn','Blå','Hvit','Prisme','Fokus','Zoom','Gobo-rotasjon','Egendefinert','Ubrukt']
+PATTERNS=['Statisk','Sirkel','Åttetall','Horisontalt sveip','Vertikalt sveip','Random']
+
+def validate(models,fixtures):
+    used=set()
+    for f in fixtures:
+        n=len(models[f['model']]); a=f['address']; u=f['universe']
+        if not 1<=u<=8 or not 1<=a<=513-n: raise ValueError('Adresse eller univers utenfor området')
+        slots={(u,i) for i in range(a,a+n)}
+        if used & slots: raise ValueError('Overlappende DMX-adresser')
+        used |= slots
+
+def load():
+    d=json.loads(DATA.read_text(encoding='utf-8')) if DATA.exists() else {'models':{},'fixtures':[]}
+    d.setdefault('scenes',{})
+    for f in d['fixtures']: f.setdefault('id',uuid.uuid4().hex)
+    return d
+
+class App(ctk.CTk):
+    def __init__(self):
+        super().__init__(); self.title('Elektra Moving Head Control'); self.geometry('1200x800'); self.minsize(850,600)
+        self.data=load(); self.expanded_sections=set(); self.states={}; self.frames={u:bytearray(512) for u in range(1,9)}; self.selected=set(); self.monitor=None; self.last=time.monotonic()
+        self.nav=ctk.CTkFrame(self,width=210,fg_color='#20334B'); self.nav.pack(side='left',fill='y',padx=8,pady=8)
+        ctk.CTkLabel(self.nav,text='ELEKTRA\nMoving Head Control',font=('Arial',20,'bold')).pack(pady=24,padx=10)
+        for name,fn in [('Lysstyring',self.control),('Custom scener',self.scenes_page),('Moving heads',self.fixtures),('Armaturmodeller',self.models),('DMX Monitor',self.monitor_page),('Innstillinger',self.settings)]: self.btn(self.nav,name,fn)
+        self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232'); ctk.CTkLabel(self.nav,text='● Simuleringsmodus').pack(side='bottom',pady=20)
+        self.bind_class('ElektraSliderWheel', '<MouseWheel>', self.scroll_slider_wheel)
+        self.bind_class('ElektraSliderWheel', '<Button-4>', self.scroll_slider_wheel)
+        self.bind_class('ElektraSliderWheel', '<Button-5>', self.scroll_slider_wheel)
+        self.body=ctk.CTkFrame(self); self.body.pack(side='left',fill='both',expand=True,padx=8,pady=8); self.control(); self.after(25,self.tick)
+    def btn(self,p,t,fn,**kw):
+        b=ctk.CTkButton(p,text=t,command=fn,**kw); b.pack(fill='x',padx=8,pady=4); return b
+    def page(self,title):
+        self.monitor=None; self.previews={}
+        for w in self.body.winfo_children(): w.destroy()
+        ctk.CTkLabel(self.body,text=title,font=('Arial',26,'bold')).pack(anchor='w',padx=20,pady=12)
+        p=ctk.CTkScrollableFrame(self.body); p.pack(fill='both',expand=True,padx=10,pady=10); self.scroll_page=p; return p
+    def save(self,d,reset=True):
+        validate(d['models'],d['fixtures']); tmp=DATA.with_suffix('.tmp'); tmp.write_text(json.dumps(d,ensure_ascii=False,indent=2),encoding='utf-8'); tmp.replace(DATA); self.data=d
+        if reset: self.states.clear(); self.selected.clear()
+    def error(self,e): messagebox.showerror('Feil',str(e),parent=self)
+    def entry(self,p,label,value=''):
+        ctk.CTkLabel(p,text=label).pack(anchor='w',padx=8); e=ctk.CTkEntry(p); e.insert(0,str(value)); e.pack(fill='x',padx=8,pady=3); return e
+    def models(self):
+        p=self.page('Armaturmodeller'); self.btn(p,'+ Opprett armaturmodell',lambda:self.model_editor())
+        for n,ch in self.data['models'].items(): self.btn(p,f'{n} – {len(ch)} kanaler',lambda n=n:self.model_editor(n))
+    def model_editor(self,old=None):
+        p=self.page('Opprett armaturmodell' if old is None else 'Rediger armaturmodell'); name=self.entry(p,'Modellnavn',old or ''); rows=[]; area=ctk.CTkFrame(p); area.pack(fill='x',pady=8)
+        ctk.CTkLabel(area,text='Funksjon | Min | Maks | Av-verdi | Valg: navn:fra-til; ...').pack(anchor='w')
+        def add(c=None):
+            c=c or {'role':'Ubrukt','min':0,'max':255,'off':0,'choices':''}; r=ctk.CTkFrame(area); r.pack(fill='x',pady=2); lab=ctk.CTkLabel(r,text=str(len(rows)+1)); lab.pack(side='left',padx=4)
+            role=ctk.CTkOptionMenu(r,values=ROLES,width=145); role.set(c['role']); role.pack(side='left'); es=[]
+            for key,width in [('min',45),('max',45),('off',45),('choices',220)]:
+                e=ctk.CTkEntry(r,width=width); e.insert(0,str(c.get(key,''))); e.pack(side='left',padx=3,fill='x',expand=key=='choices'); es.append(e)
+            item=(r,role,es,lab); rows.append(item)
+            def remove():
+                rows.remove(item); r.destroy()
+                for i,x in enumerate(rows): x[3].configure(text=str(i+1))
+            ctk.CTkButton(r,text='−',width=30,command=remove).pack(side='right')
+        for c in self.data['models'].get(old,[]): add(c)
+        if old is None:
+            for role in ['Pan','Tilt','Dimmer']:
+                add(dict(role=role,min=0,max=255,off=0,choices=''))
+        self.btn(p,'+ Legg til DMX-kanal',add)
+        def save():
+            try:
+                n=name.get().strip(); assert n and rows and len(rows)<=512,'Oppgi navn og 1–512 kanaler'; assert n==old or n not in self.data['models'],'Modellnavnet finnes allerede'; channels=[]
+                for _,role,es,_ in rows:
+                    lo,hi,off=map(lambda e:int(e.get()),es[:3]); assert 0<=lo<=hi<=255 and 0<=off<=255,'Ugyldig kanalverdi'; choices=es[3].get(); parse_choices(choices); channels.append(dict(role=role.get(),min=lo,max=hi,off=off,choices=choices))
+                assert sum(c['role']=='Pan' for c in channels)==1 and sum(c['role']=='Tilt' for c in channels)==1,'En moving head må ha én Pan- og én Tilt-kanal'; d=json.loads(json.dumps(self.data)); d['models'].pop(old,None); d['models'][n]=channels
+                for f in d['fixtures']:
+                    if f['model']==old:f['model']=n
+                self.save(d); self.models()
+            except Exception as e:self.error(e)
+        self.btn(p,'Lagre modell',save)
+        if old:
+            def delete():
+                if any(f['model']==old for f in self.data['fixtures']):return self.error('Modellen er i bruk')
+                d=json.loads(json.dumps(self.data)); del d['models'][old]; self.save(d); self.models()
+            self.btn(p,'Slett modell',delete,fg_color='#a83232')
+    def fixtures(self):
+        p=self.page('Moving heads'); self.btn(p,'+ Legg til moving head',lambda:self.fixture_editor())
+        for i,f in enumerate(self.data['fixtures']):self.btn(p,f"{f['name']} | {f['model']} | U{f['universe']} / {f['address']}",lambda i=i:self.fixture_editor(i))
+    def fixture_editor(self,i=None,duplicate=False):
+        if not self.data['models']:return self.model_editor()
+        f=self.data['fixtures'][i] if i is not None else {}; p=self.page('Legg til moving head' if i is None else 'Rediger moving head'); n=self.entry(p,'Navn',(f.get('name','')+' kopi') if duplicate else f.get('name','')); m=ctk.CTkOptionMenu(p,values=list(self.data['models'])); m.set(f.get('model',next(iter(self.data['models'])))); m.pack(fill='x',padx=8); u=self.entry(p,'Univers (1–8)',f.get('universe',1)); a=self.entry(p,'Startadresse (1–512)',f.get('address',1)); inv=[]
+        for axis in ['pan','tilt']:
+            v=tk.BooleanVar(value=f.get('invert_'+axis,False)); ctk.CTkCheckBox(p,text='Inverter '+axis,variable=v).pack(anchor='w',pady=5); inv.append(v)
+        def save():
+            try:
+                assert n.get().strip(),'Navn mangler'; d=json.loads(json.dumps(self.data)); new=dict(id=uuid.uuid4().hex if i is None or duplicate else f['id'],name=n.get().strip(),model=m.get(),universe=int(u.get()),address=int(a.get()),invert_pan=inv[0].get(),invert_tilt=inv[1].get());
+                if i is None or duplicate:d['fixtures'].append(new)
+                else:d['fixtures'][i]=new
+                self.save(d); self.fixtures()
+            except Exception as e:self.error(e)
+        self.btn(p,'Lagre moving head',save)
+        if i is not None and not duplicate:
+            self.btn(p,'Dupliser moving head',lambda:self.fixture_editor(i,True))
+            def delete():
+                d=json.loads(json.dumps(self.data)); d['fixtures'].pop(i); self.save(d); self.fixtures()
+            self.btn(p,'Slett moving head',delete,fg_color='#a83232')
+    def fixture_state(self,i):
+        return self.states.setdefault(i,dict(values={},pattern='Statisk',pan=128,tilt=128,width=40,height=30,speed=.2,phase=0,active=False,on=False,random=(0,0),target=(0,0),elapsed=0))
+    def control(self):
+        p=self.page('Lysstyring'); self.control_panel=p; self.previews={}
+        if not self.data['fixtures']:
+            ctk.CTkLabel(p,text='Ingen moving heads lagt til ennå.').pack(pady=20)
+            self.btn(p,'Opprett armaturmodell',lambda:self.model_editor())
+            self.btn(p,'Legg til moving head',lambda:self.fixture_editor())
+            return
+        self.btn(p,'+ Lagre som scene',self.save_scene,fg_color='#28734e')
+        bar=ctk.CTkFrame(p,fg_color='#20334B'); bar.pack(fill='x',pady=(0,12))
+        ctk.CTkLabel(bar,text='Alle moving heads',font=('Arial',18,'bold')).pack(anchor='w',padx=12,pady=8)
+        actions=ctk.CTkFrame(bar,fg_color='transparent'); actions.pack(fill='x',padx=8,pady=(0,8))
+        for text,fn,color in [('Alle på',lambda:self.all_lights(True),'#28734e'),('Alle av',lambda:self.all_lights(False),'#a83232'),('Stopp bevegelse',self.stop_all,'#405675')]:
+            ctk.CTkButton(actions,text=text,command=fn,fg_color=color).pack(side='left',expand=True,fill='x',padx=4)
+        opt=ctk.CTkOptionMenu(bar,values=PATTERNS,command=self.all_pattern); opt.set('Felles effekt'); opt.pack(fill='x',padx=12,pady=(0,10))
+        grid=ctk.CTkFrame(p,fg_color='transparent'); grid.pack(fill='both',expand=True)
+        for col in range(2):grid.grid_columnconfigure(col,weight=1,uniform='heads')
+        for i,f in enumerate(self.data['fixtures']):
+            card=ctk.CTkFrame(grid,fg_color='#20334B',corner_radius=12); card.grid(row=i//2,column=i%2,sticky='new',padx=5,pady=5)
+            self.head_card(card,i,f)
+    def capture_scene(self):
+        return {f['id']: {'model': copy.deepcopy(self.data['models'][f['model']]),
+                          'name': f['name'], 'state': copy.deepcopy(self.fixture_state(i))}
+                for i,f in enumerate(self.data['fixtures'])}
+    def save_scene(self, existing=None):
+        if not self.data['fixtures']: return self.error('Ingen moving heads å lagre')
+        name=existing
+        if name is None:
+            name=ctk.CTkInputDialog(text='Navn på scenen:',title='Lagre som scene').get_input()
+        if not name or not name.strip(): return
+        name=name.strip()
+        if name in self.data['scenes'] and not messagebox.askyesno('Overskriv scene',f'Erstatt {name} med nåværende lysoppsett?',parent=self): return
+        d=copy.deepcopy(self.data); d['scenes'][name]=self.capture_scene()
+        try: self.save(d,reset=False)
+        except Exception as e: return self.error(e)
+        messagebox.showinfo('Scene lagret',f'{name} er tilgjengelig under Custom scener.',parent=self)
+        self.scenes_page()
+    def activate_scene(self,name):
+        scene=self.data['scenes'][name]; new={}; skipped=[]
+        for i,f in enumerate(self.data['fixtures']):
+            entry=scene.get(f['id'])
+            if entry is None or entry['model']!=self.data['models'][f['model']]:
+                skipped.append(f['name']); continue
+            st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}; new[i]=st
+        if not new: return self.error('Ingen kompatible moving heads i scenen')
+        if skipped and not messagebox.askyesno('Endret armaturkonfigurasjon','Disse moving headene nullstilles fordi de ikke finnes i scenen eller modellen er endret:\n'+', '.join(skipped)+'\nFortsette?',parent=self): return
+        self.states=new; self.frames={u:bytearray(512) for u in range(1,9)}
+        self.scenes_page(); self.scene_status.configure(text='Sist aktivert: '+name)
+    def delete_scene(self,name):
+        if not messagebox.askyesno('Slett scene',f'Slette {name}?',parent=self): return
+        d=copy.deepcopy(self.data); del d['scenes'][name]
+        try: self.save(d,reset=False)
+        except Exception as e: return self.error(e)
+        self.scenes_page()
+    def scenes_page(self):
+        p=self.page('Custom scener')
+        self.scene_status=ctk.CTkLabel(p,text='Velg en scene for å hente frem lysoppsettet.'); self.scene_status.pack(pady=8)
+        self.btn(p,'Til lysstyring',self.control)
+        self.btn(p,'+ Lagre nåværende lysoppsett',self.save_scene,fg_color='#28734e')
+        grid=ctk.CTkFrame(p,fg_color='transparent'); grid.pack(fill='both',expand=True,pady=12)
+        for col in range(2): grid.grid_columnconfigure(col,weight=1,uniform='scenes')
+        for i,(name,scene) in enumerate(self.data['scenes'].items()):
+            card=ctk.CTkFrame(grid,fg_color='#20334B'); card.grid(row=i//2,column=i%2,sticky='nsew',padx=6,pady=6)
+            self.btn(card,name,lambda n=name:self.activate_scene(n),height=70,font=('Arial',20,'bold'))
+            ctk.CTkLabel(card,text=f'{len(scene)} moving heads').pack()
+            self.btn(card,'Oppdater fra nåværende lysoppsett',lambda n=name:self.save_scene(n))
+            self.btn(card,'Slett scene',lambda n=name:self.delete_scene(n),fg_color='#a83232')
+        if not self.data['scenes']: ctk.CTkLabel(p,text='Ingen lagrede scener ennå.').pack(pady=20)
+    def head_card(self,p,i,f):
+        s=self.fixture_state(i)
+        ctk.CTkLabel(p,text=f['name'],font=('Arial',22,'bold')).pack(anchor='w',padx=14,pady=(12,0))
+        ctk.CTkLabel(p,text=f"{f['model']}  •  U{f['universe']} / DMX {f['address']}",text_color='#a9bfd8').pack(anchor='w',padx=14)
+        status=ctk.CTkLabel(p,text=''); status.pack(anchor='w',padx=14,pady=4)
+        canvas=tk.Canvas(p,height=100,bg='#142235',highlightthickness=0); canvas.pack(fill='x',padx=12,pady=4)
+        self.previews[i]=(canvas,status)
+        row=ctk.CTkFrame(p,fg_color='transparent'); row.pack(fill='x',padx=8,pady=4)
+        for text,on,color in [('Lys på',True,'#28734e'),('Lys av',False,'#a83232')]:
+            ctk.CTkButton(row,text=text,fg_color=color,command=lambda on=on:self.head_light(i,on)).pack(side='left',fill='x',expand=True,padx=4)
+        menu=ctk.CTkOptionMenu(p,values=PATTERNS,command=lambda v:self.head_param(i,'pattern',v)); menu.set(s['pattern']); menu.pack(fill='x',padx=12,pady=4)
+        model=self.data['models'][f['model']]
+        for j,c in enumerate(model):
+            if c['role']=='Dimmer':
+                self.slider(p,'Lysstyrke',c['min'],c['max'],s['values'].get(j,c['off']),lambda v,j=j:self.set_channel(i,j,v))
+        movement=self.fold_section(p,(f['id'],'movement'),'Bevegelsesinnstillinger')
+        for key,label,lo,hi in [('pan','Pan-senter',0,255),('tilt','Tilt-senter',0,255),('width','Bredde',0,127),('height','Høyde',0,127),('speed','Hastighet (Hz)',.02,2)]:
+            self.slider(movement,label,lo,hi,s[key],lambda v,k=key:self.head_param(i,k,v))
+        optics=self.fold_section(p,(f['id'],'optics'),'Farger, gobo og optikk')
+        for j,c in enumerate(model):
+            if c['role'] in ['Pan','Tilt','Pan Fine','Tilt Fine','Ubrukt','Dimmer']:continue
+            self.slider(optics,f"{c['role']} · kanal {j+1}",c['min'],c['max'],s['values'].get(j,c['off']),lambda v,j=j:self.set_channel(i,j,v))
+            choices=parse_choices(c.get('choices',''))
+            if choices:
+                opt=ctk.CTkOptionMenu(optics,values=list(choices),command=lambda v,j=j,choices=choices:self.choose_channel(i,j,choices[v])); opt.set(next((n for n,v in choices.items() if v==s['values'].get(j,c['off'])),'Velg verdi')); opt.pack(fill='x',padx=12,pady=4)
+        ctk.CTkLabel(p,text='',height=4).pack()
+    def fold_section(self,parent,key,title):
+        shell=ctk.CTkFrame(parent,fg_color='#293f59'); shell.pack(fill='x',padx=12,pady=4)
+        body=ctk.CTkFrame(shell,fg_color='transparent')
+        def refresh():
+            opened=key in self.expanded_sections
+            button.configure(text=('▼  ' if opened else '▶  ')+title)
+            if opened: body.pack(fill='x',padx=4,pady=(0,6))
+            else: body.pack_forget()
+        def toggle():
+            if key in self.expanded_sections: self.expanded_sections.remove(key)
+            else: self.expanded_sections.add(key)
+            refresh()
+        button=ctk.CTkButton(shell,text=title,anchor='w',fg_color='#344e6c',command=toggle)
+        button.pack(fill='x',padx=4,pady=4); refresh()
+        return body
+    def choose_channel(self,i,j,v):
+        self.set_channel(i,j,v); self.control()
+    def head_param(self,i,k,v):
+        s=self.fixture_state(i); s[k]=v; s['active']=True
+    def head_light(self,i,on,refresh=True):
+        s=self.fixture_state(i); s['active']=True; s['on']=on
+        if on:
+            for j,c in enumerate(self.data['models'][self.data['fixtures'][i]['model']]):
+                if c['role'] in ['Dimmer','Shutter'] and s['values'].get(j,c['off'])==c['off']:s['values'][j]=c['max']
+        if refresh:self.control()
+    def all_lights(self,on):
+        for i in range(len(self.data['fixtures'])):self.head_light(i,on,False)
+        self.control()
+    def all_pattern(self,v):
+        for i in range(len(self.data['fixtures'])):self.head_param(i,'pattern',v)
+        self.control()
+    def stop_all(self):self.all_pattern('Statisk')
+    def update_previews(self):
+        for i,(canvas,status) in getattr(self,'previews',{}).items():
+            s=self.fixture_state(i); w=max(1,canvas.winfo_width()); h=max(1,canvas.winfo_height()); canvas.delete('all')
+            canvas.create_line(w/2,8,w/2,h-8,fill='#405675'); canvas.create_line(8,h/2,w-8,h/2,fill='#405675')
+            x,y=s.get('position',(0,0)); x=8+x/255*max(0,w-16); y=8+y/255*max(0,h-16)
+            canvas.create_oval(x-5,y-5,x+5,y+5,fill='#73b7ff' if s['on'] else '#8291a5',outline='')
+            status.configure(text=('● Lys på' if s['on'] else '○ Lys av')+'  |  '+s['pattern'],text_color='#80d6a3' if s['on'] else '#a9bfd8')
+    def scroll_slider_wheel(self,event):
+        # Run before the slider's own widget/class bindings, and stop propagation.
+        canvas=self.scroll_page._parent_canvas
+        if getattr(event,'num',None)==4: steps=-1
+        elif getattr(event,'num',None)==5: steps=1
+        else:
+            delta=event.delta
+            steps=-(max(1,abs(delta)//120) if delta>0 else -max(1,abs(delta)//120)) if delta else 0
+        if steps: canvas.yview_scroll(steps,'units')
+        return 'break'
+    def protect_slider_wheel(self,widget):
+        tag='ElektraSliderWheel'
+        widget.bindtags((tag,)+tuple(t for t in widget.bindtags() if t!=tag))
+        for child in widget.winfo_children(): self.protect_slider_wheel(child)
+    def slider(self,p,label,lo,hi,value,fn):
+        l=ctk.CTkLabel(p,text=f'{label}: {value:.2f}'); l.pack(anchor='w',padx=8)
+        def change(v):l.configure(text=f'{label}: {v:.2f}'); fn(v)
+        if lo==hi:return
+        s=ctk.CTkSlider(p,from_=lo,to=hi,command=change); s.set(max(lo,min(hi,value))); s.pack(fill='x',padx=8,pady=3); self.protect_slider_wheel(s)
+    def set_channel(self,i,j,v):s=self.fixture_state(i); s['active']=True; s['values'][j]=round(v)
+    def set_param(self,k,v):
+        for i in self.selected:s=self.fixture_state(i); s[k]=v; s['active']=True
+    def set_on(self,on):
+        for i in self.selected:
+            s=self.fixture_state(i); s['active']=True;s['on']=on
+            for j,c in enumerate(self.data['models'][self.data['fixtures'][i]['model']]):
+                if c['role'] in ['Dimmer','Shutter'] and on and s['values'].get(j,c['off'])==c['off']:s['values'][j]=c['max']
+        self.control()
+    def zero(self):self.states.clear(); self.frames={u:bytearray(512) for u in range(1,9)}; self.control()
+    def tick(self):
+        now=time.monotonic(); dt=min(.1,now-self.last); self.last=now; self.frames={u:bytearray(512) for u in range(1,9)}
+        for i,f in enumerate(self.data['fixtures']):
+            s=self.fixture_state(i)
+            if not s['active']:continue
+            s['phase']=(s['phase']+dt*s['speed']*2*math.pi)%(2*math.pi); t=s['phase']; p=s['pattern']; x=y=0
+            if p in ['Sirkel','Åttetall','Horisontalt sveip']:x=math.cos(t)
+            if p in ['Sirkel','Åttetall','Vertikalt sveip']:y=math.sin(t*(2 if p=='Åttetall' else 1))
+            if p=='Random':
+                s['elapsed']+=dt*s['speed'];
+                if s['elapsed']>=1:s['elapsed']=0;s['target']=(random.uniform(-1,1),random.uniform(-1,1))
+                s['random']=tuple(a+(b-a)*min(1,dt*3) for a,b in zip(s['random'],s['target'])); x,y=s['random']
+            pos=[max(0,min(255,s['pan']+s['width']*x)),max(0,min(255,s['tilt']+s['height']*y))]; pos=[255-v if f.get('invert_'+axis) else v for v,axis in zip(pos,['pan','tilt'])]
+            s['position']=pos
+            for j,c in enumerate(self.data['models'][f['model']]):
+                role=c['role']; v=s['values'].get(j,c['off'])
+                if role in ['Pan','Pan Fine','Tilt','Tilt Fine']:
+                    q=round(pos[role.startswith('Tilt')]/255*65535); v=q%256 if role.endswith('Fine') else q//256
+                elif role in ['Dimmer','Shutter','Strobe','Rød','Grønn','Blå','Hvit'] and not s['on']:v=c['off']
+                self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
+        self.update_previews()
+        if self.monitor is not None:
+            u=int(self.universe.get()); b=self.frames[u]; self.monitor.configure(text='\n'.join('  '.join(f'{j+1:03}: {b[j]:03}' for j in range(k,k+8)) for k in range(0,512,8)))
+        self.after(25,self.tick)
+    def monitor_page(self):
+        p=self.page('DMX Monitor'); self.universe=ctk.CTkOptionMenu(p,values=[str(i) for i in range(1,9)]); self.universe.pack(); self.monitor=ctk.CTkLabel(p,text='',font=('Consolas',14),justify='left'); self.monitor.pack(pady=10)
+    def settings(self):
+        p=self.page('Innstillinger'); ctk.CTkLabel(p,text='Utgang: Simulering (ingen fysisk DMX sendes)\nUSB-DMX legges til når adaptermodell er kjent.\nKonfigurasjon: '+str(DATA),wraplength=700).pack(pady=20)
+
+def parse_choices(text):
+    result={}
+    for item in text.split(';'):
+        if not item.strip():continue
+        name,span=item.split(':',1); parts=span.split('-'); lo=int(parts[0]); hi=int(parts[-1]);
+        if len(parts)>2 or name.strip() in result or not name.strip() or not 0<=lo<=hi<=255:raise ValueError('Ugyldig verdiområde')
+        result[name.strip()]=(lo+hi)//2
+    return result
+
+if __name__=='__main__':
+    ctk.set_appearance_mode('dark'); ctk.set_default_color_theme('blue'); App().mainloop()

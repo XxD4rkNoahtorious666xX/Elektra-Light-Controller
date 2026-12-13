@@ -1,0 +1,394 @@
+{
+  "models": {
+    "type 1 movinghead": [
+      {
+        "role": "Pan",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Sammenleggbar"
+      },
+      {
+        "role": "Tilt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Sammenleggbar"
+      },
+      {
+        "role": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Alltid synlig"
+      },
+      {
+        "role": "Ubrukt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Sammenleggbar"
+      },
+      {
+        "role": "Rød",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Alltid synlig"
+      },
+      {
+        "role": "Fargehjul",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Sammenleggbar"
+      },
+      {
+        "role": "Gobo-rotasjon",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "visibility": "Sammenleggbar"
+      },
+      {
+        "role": "Strobe",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "control": "Toggle",
+        "label": "Strobe",
+        "button_off": 128,
+        "button_on": 255,
+        "visibility": "Alltid synlig"
+      }
+    ]
+  },
+  "fixtures": [
+    {
+      "name": "number 1",
+      "model": "type 1 movinghead",
+      "universe": 1,
+      "address": 1,
+      "invert_pan": false,
+      "invert_tilt": false,
+      "id": "a280e855565d44c19a6623506e6d0772",
+      "visibility": {},
+      "display_order": [
+        "preview",
+        "pattern",
+        "7",
+        "pan",
+        "tilt",
+        "width",
+        "height",
+        "speed",
+        "2",
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    {
+      "name": "number 2",
+      "model": "type 1 movinghead",
+      "universe": 1,
+      "address": 9,
+      "invert_pan": false,
+      "invert_tilt": false,
+      "id": "9b0aa3c0c69349309cf958451043715d"
+    },
+    {
+      "id": "c041df4aac6842b292b0dcdbca602658",
+      "name": "number 3",
+      "model": "type 1 movinghead",
+      "universe": 1,
+      "address": 17,
+      "invert_pan": false,
+      "invert_tilt": false
+    }
+  ],
+  "scenes": {
+    "Alt i sirkel": {
+      "a280e855565d44c19a6623506e6d0772": {
+        "model": [
+          {
+            "role": "Pan",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Tilt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Rød",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Fargehjul",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Gobo-rotasjon",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Blå",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          }
+        ],
+        "name": "number 1",
+        "state": {
+          "values": {
+            "2": 255,
+            "4": 203,
+            "5": 101,
+            "6": 123,
+            "7": 72
+          },
+          "pattern": "Sirkel",
+          "pan": 38.25000000000001,
+          "tilt": 33.04955527318933,
+          "width": 17.912325285895804,
+          "height": 17.750952986022874,
+          "speed": 0.2,
+          "phase": 5.260282739154319,
+          "active": true,
+          "on": true,
+          "random": [
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "elapsed": 0,
+          "position": [
+            47.580359153179025,
+            17.8969240244315
+          ]
+        }
+      },
+      "9b0aa3c0c69349309cf958451043715d": {
+        "model": [
+          {
+            "role": "Pan",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Tilt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Rød",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Fargehjul",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Gobo-rotasjon",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Blå",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          }
+        ],
+        "name": "number 2",
+        "state": {
+          "values": {
+            "2": 255,
+            "5": 86,
+            "4": 84,
+            "6": 55,
+            "7": 54
+          },
+          "pattern": "Sirkel",
+          "pan": 219.35832274459975,
+          "tilt": 210.93392630241422,
+          "width": 73.42439644218553,
+          "height": 71.81067344345617,
+          "speed": 0.2,
+          "phase": 5.134619033010726,
+          "active": true,
+          "on": true,
+          "random": [
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "elapsed": 0,
+          "position": [
+            249.44732276074134,
+            145.42985697725888
+          ]
+        }
+      },
+      "c041df4aac6842b292b0dcdbca602658": {
+        "model": [
+          {
+            "role": "Pan",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Tilt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Rød",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Fargehjul",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Gobo-rotasjon",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          },
+          {
+            "role": "Blå",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": ""
+          }
+        ],
+        "name": "number 3",
+        "state": {
+          "values": {
+            "2": 255
+          },
+          "pattern": "Sirkel",
+          "pan": 128,
+          "tilt": 128,
+          "width": 40,
+          "height": 30,
+          "speed": 0.2,
+          "phase": 2.133769730345054,
+          "active": true,
+          "on": true,
+          "random": [
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "elapsed": 0,
+          "position": [
+            106.6518769030925,
+            153.3701581121324
+          ]
+        }
+      }
+    }
+  }
+}
