@@ -1,2 +1,4 @@
-customtkinter>=5.2.2
-pyinstaller>=6.0
+customtkinter
+pyinstaller
+pyusb
+libusb-package

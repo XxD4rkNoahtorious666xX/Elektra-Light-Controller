@@ -4,6 +4,7 @@ from tkinter import messagebox, colorchooser
 import json, math, time, random, copy, uuid
 from pathlib import Path
 import os, sys
+from dmx_output import DMXOutput
 
 ROOT=Path(__file__).resolve().parent
 if getattr(sys, 'frozen', False):
@@ -64,7 +65,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(self.nav,text='ELEKTRA\nMoving Head Control',font=('Arial',20,'bold')).pack(pady=24,padx=10)
         self.nav_items=ctk.CTkFrame(self.nav,fg_color='transparent'); self.nav_items.pack(fill='x')
         self.rebuild_nav()
-        self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232'); ctk.CTkLabel(self.nav,text='● Simuleringsmodus').pack(side='bottom',pady=20)
+        self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232'); self.dmx_status=ctk.CTkLabel(self.nav,text='Kobler til uDMX ...',wraplength=185); self.dmx_status.pack(side='bottom',pady=20)
         self.bind_class('ElektraSliderWheel', '<MouseWheel>', self.scroll_slider_wheel)
         self.bind_class('ElektraSliderWheel', '<Button-4>', self.scroll_slider_wheel)
         self.bind_class('ElektraSliderWheel', '<Button-5>', self.scroll_slider_wheel)
@@ -76,6 +77,24 @@ class App(ctk.CTk):
         self.title('Elektra Moving Head Control')
         self.geometry('1200x800')
         self.minsize(850,600)
+        self.dmx_output = DMXOutput(hz=25)
+        self.closing = False
+        self.protocol('WM_DELETE_WINDOW', self.close_app)
+        self.dmx_output.start()
+
+    def close_app(self):
+        if self.closing: return
+        self.closing = True
+        self.dmx_output.stop()
+        self.dmx_status.configure(text='Stopper DMX ...')
+        self.wait_for_dmx()
+
+    def wait_for_dmx(self):
+        if self.dmx_output.is_alive():
+            self.after(50, self.wait_for_dmx)
+        else:
+            self.destroy()
+
     
     
     def rebuild_nav(self):
@@ -542,6 +561,7 @@ class App(ctk.CTk):
         self.control()
     def zero(self):self.release_flashes(); self.states.clear(); self.frames={u:bytearray(512) for u in range(1,9)}; self.control()
     def tick(self):
+        if self.closing: return
         now=time.monotonic(); dt=min(.1,now-self.last); self.last=now; self.frames={u:bytearray(512) for u in range(1,9)}
         for i,f in enumerate(self.data['fixtures']):
             s=self.fixture_state(i)
@@ -563,6 +583,9 @@ class App(ctk.CTk):
                 if not s['active']: v=0
                 if (i,j) in self.flashes: v=self.flashes[i,j][0]
                 self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
+        self.dmx_output.publish(self.frames[1])
+        status = self.dmx_output.get_status()
+        self.dmx_status.configure(text=status, text_color="#80d6a3" if status.startswith("uDMX tilkoblet") else "#ffbd65")
         self.update_previews()
         for label, selector in ((self.monitor,getattr(self,'universe',None)),(self.external_monitor,self.external_universe)):
             if label is not None and label.winfo_exists():
@@ -589,7 +612,7 @@ class App(ctk.CTk):
         w=self.monitor_window; self.monitor_window=None; self.external_monitor=None; self.external_universe=None
         if w is not None and w.winfo_exists(): w.destroy()
     def settings(self):
-        p=self.page('Innstillinger'); self.btn(p,'Deaktiver Dev-mode' if self.dev_mode else 'Aktiver Dev-mode',self.toggle_dev);  ctk.CTkLabel(p,text='Utgang: Simulering (ingen fysisk DMX sendes)\nUSB-DMX legges til når adaptermodell er kjent.\nKonfigurasjon: '+str(DATA),wraplength=700).pack(pady=20)
+        p=self.page('Innstillinger'); self.btn(p,'Deaktiver Dev-mode' if self.dev_mode else 'Aktiver Dev-mode',self.toggle_dev);  ctk.CTkLabel(p,text='Utgang: uDMX USB – univers 1 (25 Hz)\nUnivers 2–8: simulering. Se tilkoblingsstatus i sidemenyen.\nKonfigurasjon: '+str(DATA),wraplength=700).pack(pady=20)
 
 def parse_choices(text):
     result={}

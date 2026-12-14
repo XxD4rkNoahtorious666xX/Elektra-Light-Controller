@@ -70,9 +70,9 @@
         "visibility": "Alltid synlig"
       }
     ],
-    "uten tilt": [
+    "movinghead type 1": [
       {
-        "role": "Strobe",
+        "role": "Egendefinert",
         "min": 0,
         "max": 255,
         "off": 0,
@@ -80,9 +80,272 @@
         "controls": [
           {
             "id": "legacy",
-            "control": "Flash",
-            "label": "På",
-            "visibility": "Alltid synlig",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Pan",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Tilt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "Lys frekvens",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "Lysstyrke",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          },
+          {
+            "id": "1ca418aaf840478fb51ef964f410d1a5",
+            "control": "Toggle",
+            "label": "av / på",
+            "visibility": "Sammenleggbar",
             "color": "#344e6c",
             "restore": true,
             "button_off": 0,
@@ -100,17 +363,15 @@
           {
             "id": "legacy",
             "control": "Slider",
-            "label": "Intensitet",
-            "visibility": "Alltid synlig",
+            "label": "",
+            "visibility": "Sammenleggbar",
             "color": "#344e6c",
             "restore": true
           }
         ]
-      }
-    ],
-    "RGB": [
+      },
       {
-        "role": "Fargehjul",
+        "role": "Egendefinert",
         "min": 0,
         "max": 255,
         "off": 0,
@@ -118,33 +379,28 @@
         "controls": [
           {
             "id": "legacy",
-            "control": "Verdi",
-            "label": "rød",
-            "visibility": "Alltid synlig",
-            "color": "#800000",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          },
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
           {
-            "id": "c5407fb76ccf432095008c8df5109cef",
-            "control": "Verdi",
-            "label": "grønn",
-            "visibility": "Alltid synlig",
-            "color": "#008000",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 128
-          },
-          {
-            "id": "2f03d94b0d6e4a3b8e7a2c2057f957e7",
-            "control": "Verdi",
-            "label": "blå",
-            "visibility": "Alltid synlig",
-            "color": "#000080",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 1
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
           }
         ]
       }
@@ -152,366 +408,21 @@
   },
   "fixtures": [
     {
+      "id": "7444d96660564a42b9a136b30ebd6eff",
       "name": "number 1",
-      "model": "type 1 movinghead",
+      "model": "movinghead type 1",
       "universe": 1,
-      "address": 1,
-      "invert_pan": false,
-      "invert_tilt": false,
-      "id": "a280e855565d44c19a6623506e6d0772",
-      "visibility": {},
-      "display_order": [
-        "preview",
-        "pattern",
-        "7",
-        "pan",
-        "tilt",
-        "width",
-        "height",
-        "speed",
-        "2",
-        "4",
-        "5",
-        "6"
-      ]
-    },
-    {
-      "name": "number 2",
-      "model": "type 1 movinghead",
-      "universe": 1,
-      "address": 9,
-      "invert_pan": false,
-      "invert_tilt": false,
-      "id": "9b0aa3c0c69349309cf958451043715d"
-    },
-    {
-      "id": "c041df4aac6842b292b0dcdbca602658",
-      "name": "number 3",
-      "model": "type 1 movinghead",
-      "universe": 1,
-      "address": 17,
-      "invert_pan": false,
-      "invert_tilt": false
-    },
-    {
-      "id": "70c894dbab04476798e4dc173db75bbc",
-      "name": "n3",
-      "model": "uten tilt",
-      "universe": 1,
-      "address": 25,
-      "invert_pan": false,
-      "invert_tilt": false
-    },
-    {
-      "id": "498cf466e67e495ead1be78361032953",
-      "name": "RGB 1",
-      "model": "RGB",
-      "universe": 1,
-      "address": 33,
+      "address": 7,
       "invert_pan": false,
       "invert_tilt": false
     }
   ],
   "scenes": {
-    "alt i sirkel": {
-      "a280e855565d44c19a6623506e6d0772": {
+    "spot": {
+      "7444d96660564a42b9a136b30ebd6eff": {
         "model": [
           {
-            "role": "Pan",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Tilt",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Dimmer",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Alltid synlig"
-          },
-          {
-            "role": "Ubrukt",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Rød",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Alltid synlig"
-          },
-          {
-            "role": "Fargehjul",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Gobo-rotasjon",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Strobe",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "control": "Toggle",
-            "label": "Strobe",
-            "button_off": 128,
-            "button_on": 255,
-            "visibility": "Alltid synlig"
-          }
-        ],
-        "name": "number 1",
-        "state": {
-          "values": {},
-          "pattern": "Sirkel",
-          "pan": 0,
-          "tilt": 3,
-          "width": 40,
-          "height": 30,
-          "speed": 0.2,
-          "phase": 1.941627787398628,
-          "active": true,
-          "on": false,
-          "random": [
-            0,
-            0
-          ],
-          "target": [
-            0,
-            0
-          ],
-          "elapsed": 0,
-          "position": [
-            0,
-            30.96079063151718
-          ]
-        }
-      },
-      "9b0aa3c0c69349309cf958451043715d": {
-        "model": [
-          {
-            "role": "Pan",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Tilt",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Dimmer",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Alltid synlig"
-          },
-          {
-            "role": "Ubrukt",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Rød",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Alltid synlig"
-          },
-          {
-            "role": "Fargehjul",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Gobo-rotasjon",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Strobe",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "control": "Toggle",
-            "label": "Strobe",
-            "button_off": 128,
-            "button_on": 255,
-            "visibility": "Alltid synlig"
-          }
-        ],
-        "name": "number 2",
-        "state": {
-          "values": {},
-          "pattern": "Sirkel",
-          "pan": 128,
-          "tilt": 128,
-          "width": 40,
-          "height": 30,
-          "speed": 0.2,
-          "phase": 1.941627787398628,
-          "active": true,
-          "on": false,
-          "random": [
-            0,
-            0
-          ],
-          "target": [
-            0,
-            0
-          ],
-          "elapsed": 0,
-          "position": [
-            113.50437998655619,
-            155.96079063151717
-          ]
-        }
-      },
-      "c041df4aac6842b292b0dcdbca602658": {
-        "model": [
-          {
-            "role": "Pan",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Tilt",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Dimmer",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Alltid synlig"
-          },
-          {
-            "role": "Ubrukt",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Rød",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Alltid synlig"
-          },
-          {
-            "role": "Fargehjul",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Gobo-rotasjon",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "visibility": "Sammenleggbar"
-          },
-          {
-            "role": "Strobe",
-            "min": 0,
-            "max": 255,
-            "off": 0,
-            "choices": "",
-            "control": "Toggle",
-            "label": "Strobe",
-            "button_off": 128,
-            "button_on": 255,
-            "visibility": "Alltid synlig"
-          }
-        ],
-        "name": "number 3",
-        "state": {
-          "values": {},
-          "pattern": "Sirkel",
-          "pan": 255,
-          "tilt": 255,
-          "width": 40,
-          "height": 30,
-          "speed": 0.2,
-          "phase": 1.941627787398628,
-          "active": true,
-          "on": false,
-          "random": [
-            0,
-            0
-          ],
-          "target": [
-            0,
-            0
-          ],
-          "elapsed": 0,
-          "position": [
-            240.5043799865562,
-            255
-          ]
-        }
-      },
-      "70c894dbab04476798e4dc173db75bbc": {
-        "model": [
-          {
-            "role": "Strobe",
+            "role": "Egendefinert",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -519,9 +430,272 @@
             "controls": [
               {
                 "id": "legacy",
-                "control": "Flash",
-                "label": "På",
-                "visibility": "Alltid synlig",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Pan",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Tilt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Lys frekvens",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Lysstyrke",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "1ca418aaf840478fb51ef964f410d1a5",
+                "control": "Toggle",
+                "label": "av / på",
+                "visibility": "Sammenleggbar",
                 "color": "#344e6c",
                 "restore": true,
                 "button_off": 0,
@@ -539,26 +713,63 @@
               {
                 "id": "legacy",
                 "control": "Slider",
-                "label": "Intensitet",
-                "visibility": "Alltid synlig",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
                 "color": "#344e6c",
                 "restore": true
               }
             ]
           }
         ],
-        "name": "n3",
+        "name": "number 1",
         "state": {
-          "values": {},
+          "values": {
+            "15": 255,
+            "14": 255
+          },
           "pattern": "Statisk",
-          "pan": 128,
-          "tilt": 128,
+          "pan": 151,
+          "tilt": 193,
           "width": 40,
           "height": 30,
           "speed": 0.2,
-          "phase": 0,
-          "active": false,
-          "on": false,
+          "phase": 1.595590781327016,
+          "active": true,
+          "on": true,
           "random": [
             0,
             0
@@ -567,7 +778,11 @@
             0,
             0
           ],
-          "elapsed": 0
+          "elapsed": 0,
+          "position": [
+            151,
+            193
+          ]
         }
       }
     }
@@ -580,6 +795,7 @@
         "open": false
       }
     ],
-    "RGB": []
+    "RGB": [],
+    "movinghead type 1": []
   }
 }
