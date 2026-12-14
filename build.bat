@@ -8,7 +8,7 @@ if not exist ".venv\Scripts\python.exe" (
 set "PY=.venv\Scripts\python.exe"
 "%PY%" -m pip install -r requirements.txt
 if errorlevel 1 goto fail
-"%PY%" -m PyInstaller --noconfirm --clean --onedir --windowed --name "Elektra Moving Head Control" --icon app.ico --version-file version.txt --collect-all customtkinter main.py
+"%PY%" -m PyInstaller --noconfirm --clean --onedir --windowed --name "Elektra Moving Head Control" --icon="ElektraLogo-01.ico" --add-data "ElektraLogo-01.ico;." --version-file version.txt --collect-all customtkinter main.py
 if errorlevel 1 goto fail
 set "ISCC="
 for %%D in ("%ProgramFiles(x86)%" "%ProgramFiles%" "%LOCALAPPDATA%\Programs") do for %%V in (7 6) do if exist "%%~D\Inno Setup %%V\ISCC.exe" set "ISCC=%%~D\Inno Setup %%V\ISCC.exe"

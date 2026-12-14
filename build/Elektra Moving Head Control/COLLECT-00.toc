@@ -2,6 +2,9 @@
    'C:\\Users\\noah\\OneDrive\\Skrivebord\\ELC+\\build\\Elektra Moving Head '
    'Control\\Elektra Moving Head Control.exe',
    'EXECUTABLE'),
+  ('ElektraLogo-01.ico',
+   'C:\\Users\\noah\\OneDrive\\Skrivebord\\ELC+\\ElektraLogo-01.ico',
+   'DATA'),
   ('VCRUNTIME140.dll',
    'C:\\Users\\noah\\AppData\\Local\\Programs\\Python\\Python313\\VCRUNTIME140.dll',
    'BINARY'),

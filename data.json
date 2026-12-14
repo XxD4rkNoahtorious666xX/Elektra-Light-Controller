@@ -69,6 +69,85 @@
         "button_on": 255,
         "visibility": "Alltid synlig"
       }
+    ],
+    "uten tilt": [
+      {
+        "role": "Strobe",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Flash",
+            "label": "På",
+            "visibility": "Alltid synlig",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ]
+      },
+      {
+        "role": "Egendefinert",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "Intensitet",
+            "visibility": "Alltid synlig",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ]
+      }
+    ],
+    "RGB": [
+      {
+        "role": "Fargehjul",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Verdi",
+            "label": "rød",
+            "visibility": "Alltid synlig",
+            "color": "#800000",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          },
+          {
+            "id": "c5407fb76ccf432095008c8df5109cef",
+            "control": "Verdi",
+            "label": "grønn",
+            "visibility": "Alltid synlig",
+            "color": "#008000",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 128
+          },
+          {
+            "id": "2f03d94b0d6e4a3b8e7a2c2057f957e7",
+            "control": "Verdi",
+            "label": "blå",
+            "visibility": "Alltid synlig",
+            "color": "#000080",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 1
+          }
+        ]
+      }
     ]
   },
   "fixtures": [
@@ -113,10 +192,28 @@
       "address": 17,
       "invert_pan": false,
       "invert_tilt": false
+    },
+    {
+      "id": "70c894dbab04476798e4dc173db75bbc",
+      "name": "n3",
+      "model": "uten tilt",
+      "universe": 1,
+      "address": 25,
+      "invert_pan": false,
+      "invert_tilt": false
+    },
+    {
+      "id": "498cf466e67e495ead1be78361032953",
+      "name": "RGB 1",
+      "model": "RGB",
+      "universe": 1,
+      "address": 33,
+      "invert_pan": false,
+      "invert_tilt": false
     }
   ],
   "scenes": {
-    "Alt i sirkel": {
+    "alt i sirkel": {
       "a280e855565d44c19a6623506e6d0772": {
         "model": [
           {
@@ -124,76 +221,82 @@
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Tilt",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Alltid synlig"
           },
           {
             "role": "Ubrukt",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Rød",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Alltid synlig"
           },
           {
             "role": "Fargehjul",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Gobo-rotasjon",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
-            "role": "Blå",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "control": "Toggle",
+            "label": "Strobe",
+            "button_off": 128,
+            "button_on": 255,
+            "visibility": "Alltid synlig"
           }
         ],
         "name": "number 1",
         "state": {
-          "values": {
-            "2": 255,
-            "4": 203,
-            "5": 101,
-            "6": 123,
-            "7": 72
-          },
+          "values": {},
           "pattern": "Sirkel",
-          "pan": 38.25000000000001,
-          "tilt": 33.04955527318933,
-          "width": 17.912325285895804,
-          "height": 17.750952986022874,
+          "pan": 0,
+          "tilt": 3,
+          "width": 40,
+          "height": 30,
           "speed": 0.2,
-          "phase": 5.260282739154319,
+          "phase": 1.941627787398628,
           "active": true,
-          "on": true,
+          "on": false,
           "random": [
             0,
             0
@@ -204,8 +307,8 @@
           ],
           "elapsed": 0,
           "position": [
-            47.580359153179025,
-            17.8969240244315
+            0,
+            30.96079063151718
           ]
         }
       },
@@ -216,76 +319,82 @@
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Tilt",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Alltid synlig"
           },
           {
             "role": "Ubrukt",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Rød",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Alltid synlig"
           },
           {
             "role": "Fargehjul",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Gobo-rotasjon",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
-            "role": "Blå",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "control": "Toggle",
+            "label": "Strobe",
+            "button_off": 128,
+            "button_on": 255,
+            "visibility": "Alltid synlig"
           }
         ],
         "name": "number 2",
         "state": {
-          "values": {
-            "2": 255,
-            "5": 86,
-            "4": 84,
-            "6": 55,
-            "7": 54
-          },
+          "values": {},
           "pattern": "Sirkel",
-          "pan": 219.35832274459975,
-          "tilt": 210.93392630241422,
-          "width": 73.42439644218553,
-          "height": 71.81067344345617,
+          "pan": 128,
+          "tilt": 128,
+          "width": 40,
+          "height": 30,
           "speed": 0.2,
-          "phase": 5.134619033010726,
+          "phase": 1.941627787398628,
           "active": true,
-          "on": true,
+          "on": false,
           "random": [
             0,
             0
@@ -296,8 +405,8 @@
           ],
           "elapsed": 0,
           "position": [
-            249.44732276074134,
-            145.42985697725888
+            113.50437998655619,
+            155.96079063151717
           ]
         }
       },
@@ -308,72 +417,82 @@
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Tilt",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Alltid synlig"
           },
           {
             "role": "Ubrukt",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Rød",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Alltid synlig"
           },
           {
             "role": "Fargehjul",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
             "role": "Gobo-rotasjon",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "visibility": "Sammenleggbar"
           },
           {
-            "role": "Blå",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
-            "choices": ""
+            "choices": "",
+            "control": "Toggle",
+            "label": "Strobe",
+            "button_off": 128,
+            "button_on": 255,
+            "visibility": "Alltid synlig"
           }
         ],
         "name": "number 3",
         "state": {
-          "values": {
-            "2": 255
-          },
+          "values": {},
           "pattern": "Sirkel",
-          "pan": 128,
-          "tilt": 128,
+          "pan": 255,
+          "tilt": 255,
           "width": 40,
           "height": 30,
           "speed": 0.2,
-          "phase": 2.133769730345054,
+          "phase": 1.941627787398628,
           "active": true,
-          "on": true,
+          "on": false,
           "random": [
             0,
             0
@@ -384,11 +503,83 @@
           ],
           "elapsed": 0,
           "position": [
-            106.6518769030925,
-            153.3701581121324
+            240.5043799865562,
+            255
           ]
+        }
+      },
+      "70c894dbab04476798e4dc173db75bbc": {
+        "model": [
+          {
+            "role": "Strobe",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Flash",
+                "label": "På",
+                "visibility": "Alltid synlig",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ]
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Intensitet",
+                "visibility": "Alltid synlig",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ]
+          }
+        ],
+        "name": "n3",
+        "state": {
+          "values": {},
+          "pattern": "Statisk",
+          "pan": 128,
+          "tilt": 128,
+          "width": 40,
+          "height": 30,
+          "speed": 0.2,
+          "phase": 0,
+          "active": false,
+          "on": false,
+          "random": [
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "elapsed": 0
         }
       }
     }
+  },
+  "model_groups": {
+    "uten tilt": [
+      {
+        "name": "farger",
+        "id": "c30984bea43c4143afaf4da80d9b4dc2",
+        "open": false
+      }
+    ],
+    "RGB": []
   }
 }
