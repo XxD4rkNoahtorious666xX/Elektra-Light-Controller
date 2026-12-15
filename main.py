@@ -459,7 +459,7 @@ class App(ctk.CTk):
     def delete_scene(self,name):
         if not self.require_dev(): return
         if not messagebox.askyesno('Slett scene',f'Slette {name}?',parent=self): return
-        if any(step['scene']==name for b in self.data['show_buttons'] for step in b.get('steps',[])): return self.error('Scenen brukes av en showknapp. Fjern koblingen først.')
+        if any(step.get('scene')==name for b in self.data['show_buttons'] for step in b.get('steps',[])): return self.error('Scenen brukes av en showknapp. Fjern koblingen først.')
         d=copy.deepcopy(self.data); del d['scenes'][name]
         try: self.save(d,reset=False)
         except Exception as e: return self.error(e)
@@ -483,9 +483,16 @@ class App(ctk.CTk):
         self.playback_text=text
         if self.play_status is not None and self.play_status.winfo_exists():
             self.play_status.configure(text=text)
-    def stop_playback(self):
-        if self.playback is not None:
-            self.playback=None; self.playback_message('Stoppet – siste scene beholdes')
+    def stop_playback(self,restore=False,message=None):
+        p=self.playback
+        if p is None: return
+        self.playback=None
+        if restore:
+            self.states=copy.deepcopy(p['previous_states'])
+            self.playback_message(message or 'Stoppet – tidligere oppsett gjenopprettet')
+            if self.current_page=='Lysstyring': self.control()
+        else:
+            self.playback_message(message or 'Stoppet – siste scene beholdes')
     def save_show_snapshot(self):
         if not self.data['fixtures']: return self.error('Ingen armaturer å lagre')
         if self.preset_flash or self.flashes:
@@ -529,7 +536,7 @@ class App(ctk.CTk):
         self.play_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en showknapp')); self.play_status.pack(pady=8)
         self.btn(p,'Stopp sekvens',self.stop_show_sequences,fg_color='#a83232')
         if self.dev_mode:
-            self.btn(p,'+ Ny showknapp (scene)',self.show_editor)
+            self.btn(p,'+ Ny sekvens (scene/preset)',self.show_editor)
             self.btn(p,'+ Ny presetknapp',self.preset_button_editor)
         add_card=self.compact_grid(p)
         for i,b in enumerate(self.data['show_buttons']):
@@ -557,13 +564,15 @@ class App(ctk.CTk):
                 for child in button.winfo_children(): bind_press(child)
             else:
                 self.btn(card,b['name'] if len(b['name'])<=22 else b['name'][:21]+'…',lambda b=b:self.activate_preset(b['preset']) if 'preset' in b else self.start_playback(b),width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
-            ctk.CTkLabel(card,text=("Preset: "+self.data["presets"].get(b["preset"],{}).get("name","Mangler") if "preset" in b else f"{len(b['steps'])} scene(r) · "+('Loop' if b.get('loop',False) else 'Én gang')+(' · TAKEOVER-SEKVENS' if b.get('sequence_takeover', b.get('scene_takeover', False)) else '')),wraplength=190).pack()
+            ctk.CTkLabel(card,text=("Preset: "+self.data["presets"].get(b["preset"],{}).get("name","Mangler") if "preset" in b else f"{len(b['steps'])} trinn · "+('Loop' if b.get('loop',False) else 'Én gang')+(' · TAKEOVER-SEKVENS' if b.get('sequence_takeover', b.get('scene_takeover', False)) else '')),wraplength=190).pack()
             if self.dev_mode: self.btn(card,'Rediger',lambda i=i,b=b:self.preset_button_editor(i) if 'preset' in b else self.show_editor(i))
             self.panel_order_controls(card,'show_buttons',i)
     def show_editor(self,index=None):
         if not self.require_dev(): return
-        names=list(self.data['scenes'])
-        if not names: return self.error('Lagre minst én scene først')
+        options={f'Scene: {n}':('scene',n) for n in self.data['scenes']}
+        options.update({f"Preset {i+1}: {v['name']}":('preset',k) for i,(k,v) in enumerate(self.data['presets'].items())})
+        names=list(options)
+        if not names: return self.error('Lagre minst én scene eller ett preset først')
         b=self.data['show_buttons'][index] if index is not None else {}
         p=self.page('Rediger sekvensknapp'); name=self.entry(p,'Knappnavn',b.get('name','')); color=self.entry(p,'Knappfarge (hex)',b.get('color','#344e6c'))
         loop=tk.BooleanVar(value=b.get('loop',False)); ctk.CTkCheckBox(p,text='Gjenta sekvens (loop)',variable=loop).pack(anchor='w',padx=8,pady=8)
@@ -576,19 +585,19 @@ class App(ctk.CTk):
             for row,_,_ in rows: row.pack_forget()
             for row,_,_ in rows: row.pack(fill='x',pady=3)
         def add(step=None):
-            step=step or {}; row=ctk.CTkFrame(area); scene=ctk.CTkOptionMenu(row,values=names); scene.set(step.get('scene',names[0])); scene.pack(side='left',fill='x',expand=True,padx=4)
+            step=step or {}; row=ctk.CTkFrame(area); scene=ctk.CTkOptionMenu(row,values=names); scene.set(next((label for label,(kind,key) in options.items() if step.get(kind)==key), names[0] if not step else 'Mangler – velg på nytt')); scene.pack(side='left',fill='x',expand=True,padx=4)
             seconds=ctk.CTkEntry(row,width=90); seconds.insert(0,str(step.get('seconds',5))); seconds.pack(side='left',padx=4)
             item=(row,scene,seconds); rows.append(item)
             for t,d in [('↑',-1),('↓',1)]: ctk.CTkButton(row,text=t,width=30,command=lambda d=d:move(item,d)).pack(side='left')
             ctk.CTkButton(row,text='−',width=30,command=lambda:(rows.remove(item),row.destroy())).pack(side='left'); reorder()
-        ctk.CTkLabel(area,text='Scene | Varighet (sekunder) | Rekkefølge').pack(anchor='w')
+        ctk.CTkLabel(area,text='Scene / preset | Varighet (sekunder) | Rekkefølge').pack(anchor='w')
         for step in (b.get('steps') or [{}]): add(step)
-        self.btn(p,'+ Legg til scene',add)
+        self.btn(p,'+ Legg til trinn',add)
         def save():
             try:
-                n=name.get().strip(); col=color.get().strip(); assert n and rows,'Oppgi navn og minst én scene'; assert len(col)==7 and col.startswith('#'),'Bruk hex-farge'; int(col[1:],16)
-                steps=[dict(scene=sc.get(),seconds=float(sec.get().replace(',','.'))) for _,sc,sec in rows]
-                assert all(x['scene'] in names and math.isfinite(x['seconds']) and .1<=x['seconds']<=86400 for x in steps),'Varighet må være 0,1–86400 sekunder'
+                n=name.get().strip(); col=color.get().strip(); assert n and rows,'Oppgi navn og minst ett trinn'; assert len(col)==7 and col.startswith('#'),'Bruk hex-farge'; int(col[1:],16)
+                steps=[{options[sc.get()][0]:options[sc.get()][1], 'seconds':float(sec.get().replace(',','.'))} for _,sc,sec in rows]
+                assert all(math.isfinite(x['seconds']) and .1<=x['seconds']<=86400 for x in steps),'Varighet må være 0,1–86400 sekunder'
                 d=copy.deepcopy(self.data); item=dict(name=n,color=col,loop=loop.get(),steps=steps,sequence_takeover=takeover.get())
                 if index is None: d['show_buttons'].append(item)
                 else: d['show_buttons'][index]=item
@@ -601,7 +610,7 @@ class App(ctk.CTk):
                 d=copy.deepcopy(self.data); d['show_buttons'].pop(index); self.save(d,reset=False); self.show_page()
             self.btn(p,'Slett knapp',delete,fg_color='#a83232')
     def stop_show_sequences(self):
-        self.stop_playback(); self.stop_sequence_takeover()
+        self.stop_playback(restore=True); self.stop_sequence_takeover()
 
     def stop_sequence_takeover(self):
         self.sequence_takeover=None
@@ -614,6 +623,14 @@ class App(ctk.CTk):
         try:
             steps=[]
             for step in b['steps']:
+                if 'preset' in step:
+                    item=self.data['presets'][step['preset']]
+                    fixtures={f['id']:f for f in self.data['fixtures']}
+                    for fid,target in item['targets'].items():
+                        if fid not in fixtures or electrical_model(self.data['models'][fixtures[fid]['model']])!=target['model']: raise ValueError('Inkompatibelt preset: '+item['name'])
+                    seconds=float(step['seconds'])
+                    if not math.isfinite(seconds) or seconds<=0: raise ValueError('Ugyldig varighet')
+                    steps.append((item['name'],seconds,{'preset':copy.deepcopy(item)})); continue
                 scene=self.data['scenes'][step['scene']]; states={}
                 for i,f in enumerate(self.data['fixtures']):
                     entry=scene[f['id']]
@@ -629,7 +646,7 @@ class App(ctk.CTk):
                 steps.append((step['scene'],seconds,states))
             if not steps or not self.data['fixtures']: raise ValueError('Ingen scener eller armaturer')
         except Exception as e: return self.error('Takeover kan ikke startes: '+str(e))
-        self.sequence_takeover=dict(name=b['name'],steps=steps,loop=b.get('loop',False),index=0,deadline=0,states={})
+        self.sequence_takeover=dict(name=b['name'],steps=steps,loop=b.get('loop',False),index=0,deadline=0,states=copy.deepcopy(self.states))
         self.advance_sequence_takeover()
 
     def advance_sequence_takeover(self):
@@ -640,7 +657,9 @@ class App(ctk.CTk):
             if not p['loop']: self.stop_sequence_takeover(); return
             i=0
         name,seconds,states=p['steps'][i]
-        p['states']=copy.deepcopy(states); p['index']=i+1; p['deadline']=time.monotonic()+seconds
+        if 'preset' in states: self.apply_preset_states(states['preset'],p['states'])
+        else: p['states']=copy.deepcopy(states)
+        p['index']=i+1; p['deadline']=time.monotonic()+seconds
         self.takeover_border.configure(fg_color='#FF2020')
         if not self.takeover_status.winfo_manager():
             self.takeover_status.pack(fill='x',padx=8,pady=6,before=self.nav_items)
@@ -650,21 +669,26 @@ class App(ctk.CTk):
     def start_playback(self,b):
         if b.get('sequence_takeover', b.get('scene_takeover', False)): return self.start_sequence_takeover(b)
         if not b.get('steps'): return self.error('Knappen mangler scener. Rediger knappen først.')
-        self.stop_playback(); self.playback=dict(button=copy.deepcopy(b),index=0,deadline=0); self.advance_playback()
+        self.stop_playback(restore=True); self.playback=dict(button=copy.deepcopy(b),index=0,deadline=0,previous_states=copy.deepcopy(self.states)); self.advance_playback()
     def advance_playback(self):
         p=self.playback
         if p is None or time.monotonic()<p['deadline']: return
         b=p['button']; steps=b.get('steps',[]); i=p['index']
         if not steps:
-            self.stop_playback(); return
+            self.stop_playback(restore=True); return
         if i>=len(steps):
             if not b.get('loop',False):
-                self.playback=None; self.playback_message('Ferdig – siste scene beholdes'); return
+                self.stop_playback(restore=True,message='Ferdig – tidligere oppsett gjenopprettet'); return
             i=0
         step=steps[i]
-        if not self.activate_scene(step['scene'],show=False):
-            self.playback=None; self.playback_message('Stoppet: inkompatibel eller manglende scene '+step['scene']); return
-        p['index']=i+1; p['deadline']=time.monotonic()+step['seconds']; self.playback_message(f"{b['name']} · {i+1}/{len(steps)} · {step['scene']}")
+        if 'preset' in step:
+            label=self.data['presets'].get(step['preset'],{}).get('name','Mangler preset')
+            ok=self.activate_preset(step['preset'],show=False)
+        else:
+            label=step['scene']; ok=self.activate_scene(label,show=False)
+        if not ok:
+            self.stop_playback(restore=True,message='Stoppet: inkompatibelt eller manglende trinn '+label+' – tidligere oppsett gjenopprettet'); return
+        p['index']=i+1; p['deadline']=time.monotonic()+step['seconds']; self.playback_message(f"{b['name']} · {i+1}/{len(steps)} · {label}")
         if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
 
     def presets_page(self):
@@ -732,7 +756,7 @@ class App(ctk.CTk):
         self.btn(p,'Lagre preset',save)
         if ident:
             def delete():
-                if any(b.get('preset')==ident for b in self.data['show_buttons']): return self.error('Preset brukes av en showknapp. Fjern koblingen først.')
+                if any(b.get('preset')==ident or any(step.get('preset')==ident for step in b.get('steps',[])) for b in self.data['show_buttons']): return self.error('Preset brukes av en showknapp. Fjern koblingen først.')
                 if not messagebox.askyesno('Slett preset','Slette preset?',parent=self): return
                 d=copy.deepcopy(self.data); del d['presets'][ident]; self.save(d,reset=False); self.presets_page()
             self.btn(p,'Slett preset',delete,fg_color='#a83232')
@@ -789,16 +813,24 @@ class App(ctk.CTk):
                 for j,v in values.items():
                     self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
 
-    def activate_preset(self,ident):
+    def activate_preset(self,ident,show=True):
         item=self.data['presets'].get(ident)
         if not item: return self.error('Preset finnes ikke')
         fixtures={f['id']:(i,f) for i,f in enumerate(self.data['fixtures'])}
         for fid,target in item['targets'].items():
             if fid not in fixtures or electrical_model(self.data['models'][fixtures[fid][1]['model']])!=target['model']:
                 return self.error('Armatur mangler eller modellen er endret. Rediger preset først.')
-        self.stop_playback()
+        if show: self.stop_playback()
+        self.apply_preset_states(item,self.states)
+        if show:
+            self.playback_message('Preset aktivert: '+item['name'])
+            if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
+        return True
+
+    def apply_preset_states(self,item,states):
+        fixtures={f['id']:(i,f) for i,f in enumerate(self.data['fixtures'])}
         for fid,target in item['targets'].items():
-            i,f=fixtures[fid]; st=self.fixture_state(i)
+            i,f=fixtures[fid]; st=states.setdefault(i,dict(values={},pattern='Statisk',pan=128,tilt=128,width=40,height=30,speed=.2,phase=0,active=False,random=(0,0),target=(0,0),elapsed=0))
             st['values'].update({int(k):v for k,v in target['channel'].items()})
             st.update(target['param'])
             if not st['active']:
@@ -808,9 +840,6 @@ class App(ctk.CTk):
                     for axis,keys in [('Pan',{'pan','width','pattern','speed'}),('Tilt',{'tilt','height','pattern','speed'})]:
                         if keys & target['param'].keys(): roles.update([axis,axis+' Fine'])
                     st['partial_motion']=list(roles)
-        self.playback_message('Preset aktivert: '+item['name'])
-        if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
-        return True
 
     def preset_button_editor(self,index=None):
         if not self.require_dev(): return
