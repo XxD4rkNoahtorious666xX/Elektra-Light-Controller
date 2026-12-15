@@ -721,7 +721,7 @@ class App(ctk.CTk):
                     if not enabled.get(): continue
                     if key=='pattern': v=e.get()
                     else:
-                        v=float(e.get().replace(',','.')) if key=='speed' else int(e.get())
+                        v=float(e.get().replace(',','.')) if key=='speed' or (kind=='param' and key in ('pan','tilt') and any(c['role']==key.capitalize()+' Fine' for c in model)) else int(e.get())
                         if not math.isfinite(v) or not lo<=v<=hi: raise ValueError(f'Ugyldig verdi: {f["name"]} / {key}')
                     target=targets.setdefault(f['id'],dict(model=electrical_model(model),channel={},param={}))
                     target[kind][key]=v
@@ -859,7 +859,11 @@ class App(ctk.CTk):
             elif k=='pattern':
                 menu=ctk.CTkOptionMenu(parent,values=patterns(model),command=lambda v:self.head_param(i,'pattern',v)); menu.set(s['pattern']); menu.pack(fill='x',padx=12,pady=4)
             elif k in params:
-                label,lo,hi=params[k]; self.slider(parent,label,lo,hi,s[k],lambda v,k=k:self.head_param(i,k,v))
+                label,lo,hi=params[k]
+                if k in ('pan','tilt') and any(c['role']==k.capitalize()+' Fine' for c in model):
+                    self.precision_slider(parent,i,k,label,s[k])
+                else:
+                    self.slider(parent,label,lo,hi,s[k],lambda v,k=k:self.head_param(i,k,v))
             else:
                 j=int(k.split(':')[0]); ident=k.split(':',1)[1] if ':' in k else 'legacy'; ctrl=next(x for x in controls(model[j]) if x['id']==ident); self.channel_control(parent,i,j,{**model[j],**ctrl},items[k][0])
         folded=[]; grouped={}; groups=self.data.get('model_groups',{}).get(f['model'],[])
@@ -977,6 +981,26 @@ class App(ctk.CTk):
         tag='ElektraSliderWheel'
         widget.bindtags((tag,)+tuple(t for t in widget.bindtags() if t!=tag))
         for child in widget.winfo_children(): self.protect_slider_wheel(child)
+    def precision_slider(self,p,i,k,label,value):
+        # Store the complete 16-bit centre on the existing 0–255 scale.
+        q=max(0,min(65535,round(float(value)*257)))
+        coarse,fine=divmod(q,256)
+        current=[coarse,fine]
+        def commit():
+            self.head_param(i,k,(current[0]*256+current[1])/257)
+        def coarse_change(v):
+            current[0]=int(v); commit()
+        def fine_change(v):
+            current[1]=int(v); commit()
+        self.slider(p,label,0,255,coarse,coarse_change)
+        refresh=self.slider(p,k.capitalize()+' – finjustering',0,255,fine,fine_change)
+        row=ctk.CTkFrame(p,fg_color='transparent'); row.pack(fill='x',padx=8,pady=(0,4))
+        def nudge(delta):
+            current[1]=max(0,min(255,current[1]+delta))
+            refresh(current[1]); commit()
+        for text,delta in [('−',-1),('+',1)]:
+            ctk.CTkButton(row,text=text,width=40,height=26,command=lambda d=delta:nudge(d)).pack(side='left',expand=True,fill='x',padx=2)
+
     def slider(self,p,label,lo,hi,value,fn):
         integer=float(lo).is_integer() and float(hi).is_integer()
         steps=int(hi-lo) if integer else max(1,round((hi-lo)/.01))
