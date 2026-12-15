@@ -1,75 +1,5 @@
 {
   "models": {
-    "type 1 movinghead": [
-      {
-        "role": "Pan",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Sammenleggbar"
-      },
-      {
-        "role": "Tilt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Sammenleggbar"
-      },
-      {
-        "role": "Dimmer",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Alltid synlig"
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Sammenleggbar"
-      },
-      {
-        "role": "Rød",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Alltid synlig"
-      },
-      {
-        "role": "Fargehjul",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Sammenleggbar"
-      },
-      {
-        "role": "Gobo-rotasjon",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "visibility": "Sammenleggbar"
-      },
-      {
-        "role": "Strobe",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "control": "Toggle",
-        "label": "Strobe",
-        "button_off": 128,
-        "button_on": 255,
-        "visibility": "Alltid synlig"
-      }
-    ],
     "movinghead type 1": [
       {
         "role": "Egendefinert",
@@ -86,7 +16,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -103,7 +35,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -120,7 +54,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -137,7 +73,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -154,7 +92,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -171,7 +111,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -188,7 +130,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -205,7 +149,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Pan",
@@ -222,7 +168,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Bevegelse",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -239,7 +187,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Tilt",
@@ -256,7 +206,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Bevegelse",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -273,7 +225,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -290,7 +244,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -307,7 +263,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Dimmer",
@@ -324,7 +282,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Lys",
+        "name": "lysfrekvens"
       },
       {
         "role": "Dimmer",
@@ -351,7 +311,9 @@
             "button_off": 0,
             "button_on": 255
           }
-        ]
+        ],
+        "effect_category": "Lys",
+        "name": "lysstyrke"
       },
       {
         "role": "Egendefinert",
@@ -368,7 +330,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -385,7 +349,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Egendefinert",
@@ -402,7 +368,9 @@
             "color": "#344e6c",
             "restore": true
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       }
     ]
   },
@@ -1721,6 +1689,155 @@
             "9": 255
           },
           "param": {}
+        }
+      }
+    }
+  },
+  "effects": {
+    "6077c81d43bc43f1b1f28bb9d1d728a6": {
+      "name": "sinus",
+      "kind": "Bevegelse",
+      "model_name": "movinghead type 1",
+      "model": [
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Pan",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Tilt",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Dimmer",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Dimmer",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        },
+        {
+          "role": "Egendefinert",
+          "min": 0,
+          "max": 255,
+          "off": 0
+        }
+      ],
+      "tracks": {
+        "8": {
+          "wave": "Sinus",
+          "lo": 0.0,
+          "hi": 255.0,
+          "hz": 0.2,
+          "phase": 0.0,
+          "points": [
+            0.0,
+            1.0
+          ],
+          "invert": false
+        },
+        "10": {
+          "wave": "Sinus",
+          "lo": 0.0,
+          "hi": 255.0,
+          "hz": 0.2,
+          "phase": 0.0,
+          "points": [
+            0.0,
+            1.0
+          ],
+          "invert": false
         }
       }
     }

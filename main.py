@@ -37,8 +37,11 @@ def display_items(model):
         for ctrl in controls(c):
             if ctrl.get('control')=='Skjult': continue
             key=str(j) if ctrl['id']=='legacy' else str(j)+':'+ctrl['id']
-            items.append((key,ctrl.get('label') or c['role']+' · kanal '+str(j+1),ctrl.get('visibility','Alltid synlig' if c['role']=='Dimmer' else 'Sammenleggbar')))
+            items.append((key,ctrl.get('label') or channel_name(c)+' · kanal '+str(j+1),ctrl.get('visibility','Alltid synlig' if c['role']=='Dimmer' else 'Sammenleggbar')))
     return items
+
+def channel_name(c):
+    return c.get('name','').strip() or c['role']
 
 def electrical_model(model):
     return [{k:c.get(k) for k in ('role','min','max','off')} for c in model]
@@ -52,9 +55,47 @@ def validate(models,fixtures):
         if used & slots: raise ValueError('Overlappende DMX-adresser')
         used |= slots
 
+EFFECT_KEYS={'Bevegelse':'movement_effect','Lys':'light_effect'}
+WAVES=['Sinus','Trekant','Firkant','Sagtenn','Random','Konstant','Kurve','Trinn']
+def category(c):
+    return c.get('effect_category','Bevegelse' if c['role'] in ('Pan','Pan Fine','Tilt','Tilt Fine','Motorhastighet') else 'Ingen' if c['role'] in ('Ubrukt','Egendefinert') else 'Lys')
+def effect_compatible(e,model,kind):
+    if not isinstance(e,dict) or e.get('kind')!=kind or e.get('model')!=electrical_model(model): return False
+    try:
+        return all(0<=int(j)<len(model) and category(model[int(j)])==kind and (kind=='Bevegelse' or model[int(j)]['role'] not in ('Pan','Tilt')) and model[int(j)]['role'] not in ('Pan Fine','Tilt Fine','Ubrukt') for j in e['tracks'])
+    except (KeyError,TypeError,ValueError): return False
+
+def wave_value(track,t):
+    cycles=t*track['hz']+track['phase']/360; x=cycles%1; w=track['wave']
+    if w=='Sinus': y=(1-math.cos(2*math.pi*x))/2
+    elif w=='Trekant': y=1-abs(2*x-1)
+    elif w=='Firkant': y=float(x<.5)
+    elif w=='Sagtenn': y=x
+    elif w=='Random': y=random.Random(math.floor(cycles)).random()
+    elif w=='Konstant': y=0
+    else:
+        points=track['points']; q=x*len(points); i=int(q)%len(points); y=points[i] if w=='Trinn' else points[i]+(points[(i+1)%len(points)]-points[i])*(q-int(q))
+    if track.get('invert'): y=1-y
+    return track['lo']+(track['hi']-track['lo'])*y
+
+def effect_values(e,model,f,st,t,kind):
+    if not effect_compatible(e,model,kind): return {}
+    out={}
+    for key,track in e['tracks'].items():
+        j=int(key); role=model[j]['role']; v=wave_value(track,t)
+        if role in ('Pan','Tilt'):
+            axis=role.lower(); v=max(0,min(255,st[axis]+(v/255*2-1)*st['width' if axis=='pan' else 'height']))
+            if f.get('invert_'+axis): v=255-v
+            q=round(v/255*65535); out[j]=q//256
+            for k,c in enumerate(model):
+                if c['role']==role+' Fine': out[k]=q%256
+        else: out[j]=round(v)
+    return out
+
 def load():
     d=json.loads(DATA.read_text(encoding='utf-8')) if DATA.exists() else {'models':{},'fixtures':[]}
     d.setdefault('presets',{}); d.setdefault('show_buttons',[]); d.setdefault('scenes',{}); d.setdefault('model_groups',{})
+    d.setdefault('effects',{})
     for f in d['fixtures']: f.setdefault('id',uuid.uuid4().hex)
     return d
 
@@ -70,7 +111,8 @@ def read_project(path):
     p=json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(p,dict) or p.get('format')!='elektra-light-project' or p.get('version')!=1:
         raise ValueError('Ukjent prosjektformat eller versjon.')
-    d=p['data']; snapshot=p.get('snapshot')
+    d=p['data']; snapshot=p.get('snapshot'); d.setdefault('effects',{})
+    if not isinstance(d['effects'],dict): raise ValueError('Ugyldige effekter')
     for key,kind in [('models',dict),('fixtures',list),('scenes',dict),('presets',dict),('show_buttons',list),('model_groups',dict)]:
         if not isinstance(d.get(key),kind): raise ValueError('Ugyldig prosjektfelt: '+key)
     ids=set()
@@ -94,12 +136,13 @@ class App(ctk.CTk):
         self.takeover_border=ctk.CTkFrame(self,fg_color='transparent',corner_radius=0); self.takeover_border.pack(fill='both',expand=True)
         self.window_content=ctk.CTkFrame(self.takeover_border,corner_radius=0); self.window_content.pack(fill='both',expand=True,padx=5,pady=5)
         self.nav=ctk.CTkFrame(self.window_content,width=210,fg_color='#20334B'); self.nav.pack(side='left',fill='y',padx=8,pady=8)
-        ctk.CTkLabel(self.nav,text='ELEKTRA\nMoving Head Control',font=('Arial',20,'bold')).pack(pady=24,padx=10)
-        self.nav_items=ctk.CTkFrame(self.nav,fg_color='transparent'); self.nav_items.pack(fill='x')
+        ctk.CTkLabel(self.nav,text='ELEKTRA\nMoving Head Control',font=('Arial',20,'bold')).pack(pady=12,padx=10)
+        self.nav_items=ctk.CTkScrollableFrame(self.nav,width=210,height=100,fg_color='transparent')
         self.rebuild_nav()
-        self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232',height=46,font=('Arial',16,'bold')); self.dmx_status=ctk.CTkLabel(self.nav,text='Kobler til uDMX ...',wraplength=185); self.dmx_status.pack(side='bottom',pady=20)
+        self.blackout_button=self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232',height=46,font=('Arial',16,'bold')); self.blackout_button.pack_forget(); self.dmx_status=ctk.CTkLabel(self.nav,text='Kobler til uDMX ...',wraplength=185); self.dmx_status.pack(side='bottom',pady=8); self.blackout_button.pack(side='bottom',fill='x',padx=8,pady=4)
         self.takeover_status=ctk.CTkLabel(self.nav,text='',wraplength=185,fg_color='#a83232',corner_radius=6)
         self.takeover_stop=ctk.CTkButton(self.nav,text='Stopp Takeover-sekvens',command=self.stop_sequence_takeover,fg_color='#826334')
+        self.nav_items.pack(fill='both',expand=True,padx=2,pady=4)
         self.bind_class('ElektraSliderWheel', '<MouseWheel>', self.scroll_slider_wheel)
         self.bind_class('ElektraSliderWheel', '<Button-4>', self.scroll_slider_wheel)
         self.bind_class('ElektraSliderWheel', '<Button-5>', self.scroll_slider_wheel)
@@ -118,6 +161,7 @@ class App(ctk.CTk):
         self.after(100,self.channel_ui_tick)
 
     def close_app(self):
+        self.stop_effect_test()
         if self.closing: return
         self.closing = True
         self.release_flashes()
@@ -136,9 +180,9 @@ class App(ctk.CTk):
     
     def rebuild_nav(self):
         for w in self.nav_items.winfo_children(): w.destroy()
-        items=[('Lysstyring',self.control),('Showpanel',self.show_page)]
+        items=[('Lysstyring',self.control),('Sekvenser',self.show_page)]
         if self.dev_mode:
-            items += [('Custom scener',self.scenes_page),('Presets',self.presets_page),('Armaturer',self.fixtures),('Armaturmodeller',self.models),('Kanalstyring',self.channel_page),('DMX Monitor',self.monitor_page),('Innstillinger',self.settings)]
+            items += [('Scener',self.scenes_page),('Presets',self.presets_page),('Bevegelseseffekter',lambda:self.effects_page('Bevegelse')),('Lyseffekter',lambda:self.effects_page('Lys')),('Armaturer',self.fixtures),('Armaturmodeller',self.models),('Kanalstyring',self.channel_page),('DMX Monitor',self.monitor_page),('Innstillinger',self.settings)]
         for name,fn in items:
             self.btn(self.nav_items,name,fn,height=42,font=('Arial',15,'bold'),fg_color='#405f83',hover_color='#537ba5',border_width=1,border_color='#7894b5',anchor='w')
         self.btn(self.nav_items,'Deaktiver Dev-mode' if self.dev_mode else 'Aktiver Dev-mode',self.toggle_dev,height=34,font=('Arial',13,'bold'),fg_color='#826334' if self.dev_mode else '#344e6c')
@@ -187,6 +231,7 @@ class App(ctk.CTk):
             kw.setdefault("height",40); kw.setdefault("font",("Arial",15))
         b=ctk.CTkButton(p,text=t,command=fn,**kw); b.pack(fill='x',padx=8,pady=4); return b
     def page(self,title):
+        self.stop_effect_test()
         self.current_page=title; self.channel_rows=[]
         self.play_status=None
         self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur"); self.release_flashes(); self.monitor=None; self.previews={}; self.control_refresh=[]
@@ -212,7 +257,7 @@ class App(ctk.CTk):
     def model_editor(self,old=None):
         if not self.require_dev(): return
         p=self.page('Opprett armaturmodell' if old is None else 'Rediger armaturmodell'); name=self.entry(p,'Modellnavn',old or ''); rows=[]; area=ctk.CTkFrame(p); area.pack(fill='x',pady=8)
-        ctk.CTkLabel(area,text='Funksjon | Min | Maks | Av-verdi | Valg: navn:fra-til; ...').pack(anchor='w')
+        ctk.CTkLabel(area,text='Funksjon | Kanalnavn | Min | Maks | Av-verdi | Valg | Effektkategori').pack(anchor='w')
         groups=copy.deepcopy(self.data.get('model_groups',{}).get(old,[])); placements=[]
         group_area=ctk.CTkFrame(p); group_area.pack(fill='x',before=area,pady=6)
         def locations(): return VIS+[g['name'] for g in groups]
@@ -252,6 +297,7 @@ class App(ctk.CTk):
         def add(c=None):
             c=c or {'role':'Ubrukt','min':0,'max':255,'off':0,'choices':''}; r=ctk.CTkFrame(area); r.pack(fill='x',pady=2); lab=ctk.CTkLabel(r,text=str(len(rows)+1)); lab.pack(side='left',padx=4)
             role=ctk.CTkOptionMenu(r,values=ROLES,width=145); role.set(c['role']); role.pack(side='left'); es=[]
+            channel_label=ctk.CTkEntry(r,width=125,placeholder_text='Kanalnavn'); channel_label.insert(0,c.get('name','')); channel_label.pack(side='left',padx=3)
             for key,width in [('min',45),('max',45),('off',45),('choices',220)]:
                 e=ctk.CTkEntry(r,width=width); e.insert(0,str(c.get(key,''))); e.pack(side='left',padx=3,fill='x',expand=key=='choices'); es.append(e)
             extra=ctk.CTkFrame(area); extra.pack(fill='x',padx=24,pady=(0,5)); widgets=[]
@@ -297,7 +343,8 @@ class App(ctk.CTk):
             ctk.CTkLabel(extra,text='Kontrolltype | Navn | Av/slipp | På/verdi | Farge | Flash | Synlighet').pack(anchor='w')
             for ctrl in controls(c): add_control(ctrl)
             self.btn(extra,'+ Legg til kontroll',add_control)
-            item=(r,role,es,lab,extra,widgets); rows.append(item)
+            cat=ctk.CTkOptionMenu(r,values=['Bevegelse','Lys','Ingen'],width=100); cat.set(category(c)); cat.pack(side='left')
+            item=(r,role,es,lab,extra,widgets,cat,channel_label); rows.append(item)
             def remove():
                 rows.remove(item); r.destroy(); extra.destroy()
                 for i,x in enumerate(rows): x[3].configure(text=str(i+1))
@@ -310,8 +357,9 @@ class App(ctk.CTk):
         def save():
             try:
                 n=name.get().strip(); assert n and rows and len(rows)<=512,'Oppgi navn og 1–512 kanaler'; assert n==old or n not in self.data['models'],'Modellnavnet finnes allerede'; channels=[]
-                for _,role,es,_,extra,widgets in rows:
+                for _,role,es,_,extra,widgets,cat,channel_label in rows:
                     lo,hi,off=map(lambda e:int(e.get()),es[:3]); assert 0<=lo<=hi<=255 and 0<=off<=255,'Ugyldig kanalverdi'; choices=es[3].get(); parse_choices(choices); channel=dict(role=role.get(),min=lo,max=hi,off=off,choices=choices,controls=[])
+                    channel['effect_category']=cat.get(); channel['name']=channel_label.get().strip()
                     for _,kind,fields,restore,visibility,ident,option_rows in widgets:
                         mode=kind.get(); mode='Verdi' if mode=='Verdi-knapp' else mode; color=fields[3].get().strip() or '#344e6c'; self.winfo_rgb(color)
                         ctrl=dict(id=ident,control=mode,label=fields[0].get().strip(),visibility=visibility.get(),color=color,restore=restore.get())
@@ -432,7 +480,7 @@ class App(ctk.CTk):
         d=copy.deepcopy(self.data); d['scenes'][name]=self.capture_scene()
         try: self.save(d,reset=False)
         except Exception as e: return self.error(e)
-        messagebox.showinfo('Scene lagret',f'{name} er tilgjengelig under Custom scener.',parent=self)
+        messagebox.showinfo('Scene lagret',f'{name} er tilgjengelig under Scener.',parent=self)
         self.scenes_page()
     def activate_scene(self,name,show=True):
         if show: self.stop_playback()
@@ -466,7 +514,7 @@ class App(ctk.CTk):
         self.scenes_page()
     def scenes_page(self):
         if not self.require_dev(): return
-        p=self.page('Custom scener')
+        p=self.page('Scener')
         self.scene_status=ctk.CTkLabel(p,text='Velg en scene for å hente frem lysoppsettet.'); self.scene_status.pack(pady=8)
         self.btn(p,'Til lysstyring',self.control)
         if self.dev_mode: self.btn(p,'+ Lagre nåværende lysoppsett',self.save_scene,fg_color='#28734e')
@@ -524,7 +572,7 @@ class App(ctk.CTk):
         self.playback_message('Lagret oppsett gjenopprettet')
 
     def show_page(self):
-        p=self.page('Showpanel'); self.flash_keys={}
+        p=self.page('Sekvenser'); self.flash_keys={}
         # Fixed toolbar outside the scrolling show grid.
         toolbar=ctk.CTkFrame(self.body,fg_color='#20334B'); toolbar.pack(fill='x',padx=10,pady=4,before=p._parent_frame)
         ctk.CTkButton(toolbar,text='Lagre nåværende oppsett',command=self.save_show_snapshot,fg_color='#28734e',height=42).pack(side='left',expand=True,fill='x',padx=6,pady=8)
@@ -619,6 +667,7 @@ class App(ctk.CTk):
         self.takeover_stop.pack_forget()
 
     def start_sequence_takeover(self,b):
+        self.stop_effect_test()
         # Freeze scene definitions, not the underlying manual state.
         try:
             steps=[]
@@ -662,8 +711,8 @@ class App(ctk.CTk):
         p['index']=i+1; p['deadline']=time.monotonic()+seconds
         self.takeover_border.configure(fg_color='#FF2020')
         if not self.takeover_status.winfo_manager():
-            self.takeover_status.pack(fill='x',padx=8,pady=6,before=self.nav_items)
-            self.takeover_stop.pack(fill='x',padx=8,pady=4)
+            self.takeover_status.pack(fill='x',padx=8,pady=6,before=self.nav_items._parent_frame)
+            self.takeover_stop.pack(side='bottom',fill='x',padx=8,pady=4,before=self.nav_items._parent_frame)
         self.takeover_status.configure(text=f"TAKEOVER-SEKVENS AKTIV\n{p['name']}\n{i+1}/{len(p['steps'])}: {name}",fg_color='#a83232')
 
     def start_playback(self,b):
@@ -690,6 +739,173 @@ class App(ctk.CTk):
             self.stop_playback(restore=True,message='Stoppet: inkompatibelt eller manglende trinn '+label+' – tidligere oppsett gjenopprettet'); return
         p['index']=i+1; p['deadline']=time.monotonic()+step['seconds']; self.playback_message(f"{b['name']} · {i+1}/{len(steps)} · {label}")
         if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
+
+    def effect_options(self,model,kind,current=None):
+        opts={'Ingen custom-effekt':None}
+        for ident,e in self.data.get('effects',{}).items():
+            if effect_compatible(e,model,kind): opts[e['name']+' · '+ident[:6]]=e
+        if effect_compatible(current,model,kind) and current not in opts.values(): opts['Lagret: '+current['name']]=current
+        return opts
+
+    def effects_page(self,kind):
+        if not self.require_dev(): return
+        p=self.page('Bevegelseseffekter' if kind=='Bevegelse' else 'Lyseffekter')
+        for name in self.data['models']:
+            self.btn(p,'+ Ny effekt – '+name,lambda name=name:self.effect_editor(kind,name))
+        for ident,e in self.data.get('effects',{}).items():
+            if e['kind']!=kind: continue
+            self.btn(p,e['name'],lambda ident=ident,e=e:self.effect_editor(kind,e['model_name'],ident))
+
+    def effect_editor(self,kind,model_name,ident=None):
+        if not self.require_dev(): return
+        model=self.data['models'].get(model_name)
+        if model is None: return self.error('Armaturmodellen finnes ikke')
+        old=self.data.get('effects',{}).get(ident,{})
+        p=self.page('Rediger '+kind.lower()+'seffekt'); name=self.entry(p,'Navn',old.get('name',''))
+        ctk.CTkLabel(p,text='Pan/Tilt: 0–255 tilsvarer -100 til +100 % av bredde/høyde. Andre kanaler: direkte DMX.\nVelg kanal og kurveform. Grafen viser én periode.').pack(anchor='w',padx=8)
+        testbar=ctk.CTkFrame(p); testbar.pack(fill='x',padx=8,pady=8)
+        ctk.CTkLabel(testbar,text='Live-test på fysisk armatur',font=('Arial',16,'bold')).pack(anchor='w',padx=8)
+        targets={f"{f['name']} · U{f['universe']} / {f['address']}":i for i,f in enumerate(self.data['fixtures']) if f['model']==model_name}
+        target=ctk.CTkOptionMenu(testbar,values=list(targets) or ['Ingen kompatible armaturer'],command=lambda _:self.stop_effect_test()); target.pack(fill='x',padx=8,pady=4)
+        status=ctk.CTkLabel(testbar,text='Test av'); status.pack(anchor='w',padx=8)
+        rows=[]
+        for j,c in enumerate(model):
+            if category(c)!=kind or c['role'] in ('Pan Fine','Tilt Fine','Ubrukt') or (kind=='Lys' and c['role'] in ('Pan','Tilt')): continue
+            tr=old.get('tracks',{}).get(str(j),{})
+            rows.append(self.effect_track_editor(p,j,c,tr))
+        def read_effect():
+                n=name.get().strip(); tracks={}
+                for j,on,w,fields,points,inv in rows:
+                    if not on.get(): continue
+                    lo,hi,hz,phase=[float(x.get().replace(',','.')) for x in fields]
+                    pts=[float(x.replace(',','.')) for x in points.get().split(';')] if w.get() in ('Kurve','Trinn') else [0,1]
+                    if not all(math.isfinite(x) for x in [lo,hi,hz,phase,*pts]) or not (0<=lo<=hi<=255 and .001<=hz<=20 and 0<=phase<=360 and pts and all(0<=x<=1 for x in pts)): raise ValueError('Ugyldig effektverdi')
+                    tracks[str(j)]=dict(wave=w.get(),lo=lo,hi=hi,hz=hz,phase=phase,points=pts,invert=inv.get())
+                if not tracks: raise ValueError('Velg minst én kanal')
+                return dict(name=n,kind=kind,model_name=model_name,model=electrical_model(model),tracks=tracks)
+        def start_test():
+            try:
+                if self.sequence_takeover is not None: raise ValueError('Stopp Takeover først')
+                if target.get() not in targets: raise ValueError('Velg en armatur')
+                read_effect()
+                self.stop_effect_test()
+                self.effect_test=dict(index=targets[target.get()],read=read_effect,status=status,time=0)
+                status.configure(text='LIVE-TEST AKTIV',text_color='#ffbd65')
+            except Exception as e: self.error(e)
+        self.btn(testbar,'Start live-test',start_test,fg_color='#28734e')
+        self.btn(testbar,'Stopp live-test',self.stop_effect_test,fg_color='#a83232')
+        def save():
+            try:
+                effect=read_effect()
+                if not effect['name']: raise ValueError('Oppgi navn')
+                d=copy.deepcopy(self.data); d.setdefault('effects',{})[ident or uuid.uuid4().hex]=effect
+                self.save(d,reset=False); self.effects_page(kind)
+            except Exception as e: self.error(e)
+        self.btn(p,'Lagre effekt',save,fg_color='#28734e')
+        if ident:
+            def delete():
+                if not messagebox.askyesno('Slett effekt','Slette fra biblioteket? Lagrede scener og presets beholder sine kopier.',parent=self): return
+                d=copy.deepcopy(self.data); del d['effects'][ident]; self.save(d,reset=False); self.effects_page(kind)
+            self.btn(p,'Slett effekt',delete,fg_color='#a83232')
+
+    def stop_effect_test(self):
+        test=getattr(self,'effect_test',None)
+        self.effect_test=None
+        if test and test['status'].winfo_exists():
+            test['status'].configure(text='Test av',text_color=('gray10','gray90'))
+
+    def apply_effect_test(self,dt):
+        test=getattr(self,'effect_test',None)
+        if not test: return
+        if not self.dev_mode or self.sequence_takeover is not None:
+            self.stop_effect_test(); return
+        try:
+            effect=test['read'](); i=test['index']; f=self.data['fixtures'][i]
+            model=self.data['models'][f['model']]
+            if not effect_compatible(effect,model,effect['kind']): raise ValueError('Inkompatibel modell')
+            test['time']+=dt
+            values=effect_values(effect,model,f,self.fixture_state(i),test['time'],effect['kind'])
+        except (ValueError,TypeError,IndexError,KeyError,tk.TclError):
+            test['status'].configure(text='Test pauset – kontroller verdiene',text_color='#ffbd65'); return
+        test['status'].configure(text='LIVE-TEST AKTIV',text_color='#ffbd65')
+        for j,v in values.items():
+            self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
+
+    def effect_track_editor(self,p,j,c,tr):
+        box=ctk.CTkFrame(p); box.pack(fill='x',pady=5)
+        enabled=tk.BooleanVar(value=bool(tr))
+        check=ctk.CTkCheckBox(box,text=f"Kanal {j+1}: {channel_name(c)}",variable=enabled); check.pack(anchor='w',padx=8,pady=8)
+        panel=ctk.CTkFrame(box,fg_color='transparent')
+        labels={k:k for k in WAVES}; labels.update(Kurve='Egendefinert kurve',Trinn='Egendefinerte trinn')
+        reverse={v:k for k,v in labels.items()}; w=tk.StringVar(value=tr.get('wave','Sinus'))
+        ctk.CTkLabel(panel,text='Kurveform').pack(anchor='w',padx=8)
+        menu=ctk.CTkOptionMenu(panel,values=list(labels.values()),command=lambda v:(w.set(reverse[v]),refresh())); menu.set(labels[w.get()]); menu.pack(fill='x',padx=8)
+        hint=ctk.CTkLabel(panel,text=''); hint.pack(anchor='w',padx=8)
+        graph=tk.Canvas(panel,height=180,bg='#172638',highlightthickness=0); graph.pack(fill='x',padx=8,pady=6)
+        settings=ctk.CTkFrame(panel,fg_color='transparent'); settings.pack(fill='x'); fields=[]
+        for k,(key,label,default) in enumerate([('lo','Minimum',0),('hi','Maksimum',255),('hz','Hastighet (Hz)',.2),('phase','Fase (grader)',0)]):
+            cell=ctk.CTkFrame(settings,fg_color='transparent'); cell.grid(row=k//2,column=k%2,sticky='ew'); settings.grid_columnconfigure(k%2,weight=1); fields.append(self.entry(cell,label,tr.get(key,default)))
+        inv=tk.BooleanVar(value=tr.get('invert',False)); ctk.CTkCheckBox(panel,text='Inverter kurve',variable=inv,command=lambda:refresh()).pack(anchor='w',padx=8,pady=5)
+        custom=ctk.CTkFrame(panel); points=self.entry(custom,'Knutepunkter (0–1, semikolon)',';'.join(map(str,tr.get('points',[0,1]))))
+        ctk.CTkLabel(custom,text='Dra oransje punkter opp/ned. Punktene har lik tidsavstand.').pack(anchor='w',padx=8)
+        def pts():
+            v=[float(x.replace(',','.')) for x in points.get().split(';')]
+            if not v or not all(0<=x<=1 for x in v): raise ValueError()
+            return v
+        def put(v):
+            points.delete(0,'end'); points.insert(0,';'.join(map(str,v))); refresh()
+        def count(d):
+            try: v=pts()
+            except ValueError: v=[0,1]
+            if d>0: v.append(v[-1])
+            elif len(v)>1: v.pop()
+            put(v)
+        self.btn(custom,'+ Punkt',lambda:count(1)); self.btn(custom,'− Siste punkt',lambda:count(-1))
+        def bounds(): return 38,12,max(39,graph.winfo_width()-12),max(13,graph.winfo_height()-25)
+        def refresh(*args):
+            kind=w.get(); editable=kind in ('Kurve','Trinn')
+            hint.configure(text={'Kurve':'Egendefinert · gradvise overganger','Trinn':'Egendefinert · direkte overganger'}.get(kind,'Forhåndsdefinert kurve'))
+            if editable:
+                if not custom.winfo_manager(): custom.pack(fill='x',padx=8,pady=5)
+            else: custom.pack_forget()
+            graph.delete('all'); x0,y0,x1,y1=bounds()
+            try:
+                lo,hi,hz,phase=[float(f.get().replace(',','.')) for f in fields]
+                if not (0<=lo<=hi<=255 and .001<=hz<=20 and 0<=phase<=360): raise ValueError()
+                v=pts() if editable else [0,1]; track=dict(wave=kind,lo=lo,hi=hi,hz=hz,phase=phase,points=v,invert=inv.get())
+                def xy(x,y): return x0+x*(x1-x0),y1-y/255*(y1-y0)
+                for n in (0,64,128,192,255):
+                    _,y=xy(0,n); graph.create_line(x0,y,x1,y,fill='#34485e'); graph.create_text(x0-5,y,text=str(n),anchor='e',fill='white')
+                graph.create_text(x0,y1+12,text='0 s',anchor='w',fill='white'); graph.create_text(x1,y1+12,text=f'{1/hz:.3g} s',anchor='e',fill='white')
+                coords=[]
+                for i in range(401): coords.extend(xy(i/400,wave_value(track,i/400/hz)))
+                graph.create_line(*coords,fill='#75c7ff',width=2)
+                if editable:
+                    for i,n in enumerate(v):
+                        x,y=xy(i/len(v),255*n); graph.create_oval(x-4,y-4,x+4,y+4,fill='#ffbd65',outline='')
+                    graph.create_text(x1,y0+7,text='Oransje: kildepunkter før skalering/fase',anchor='ne',fill='#ffbd65')
+            except (ValueError,OverflowError,ZeroDivisionError): graph.create_text((x0+x1)/2,(y0+y1)/2,text='Kontroller verdiene',fill='white')
+        drag=[None]
+        def move(e):
+            if drag[0] is None: return
+            try: v=pts()
+            except ValueError: return
+            x0,y0,x1,y1=bounds(); v[drag[0]]=round(max(0,min(1,(y1-e.y)/(y1-y0))),4); put(v)
+        def start(e):
+            if w.get() not in ('Kurve','Trinn'): return
+            try: v=pts()
+            except ValueError: return
+            x0,y0,x1,y1=bounds(); drag[0]=max(0,min(len(v)-1,round((e.x-x0)/(x1-x0)*len(v)))); move(e)
+        graph.bind('<Button-1>',start); graph.bind('<B1-Motion>',move); graph.bind('<ButtonRelease-1>',lambda e:drag.__setitem__(0,None)); graph.bind('<Configure>',refresh)
+        for f in fields+[points]: f.bind('<KeyRelease>',refresh)
+        def toggle():
+            if enabled.get(): panel.pack(fill='x',padx=4,pady=4); refresh()
+            else: panel.pack_forget()
+        check.configure(command=toggle); toggle()
+        return j,enabled,w,fields,points,inv
+
+    def select_effect(self,i,key,e):
+        self.stop_playback(); st=self.fixture_state(i); st[key]=copy.deepcopy(e); st[key+'_time']=0
 
     def presets_page(self):
         if not self.require_dev(): return
@@ -719,18 +935,22 @@ class App(ctk.CTk):
             for j,c in enumerate(model):
                 if c['role'] in ('Pan','Pan Fine','Tilt','Tilt Fine','Ubrukt'): continue
                 labels=', '.join(x.get('label','') for x in controls(c) if x.get('label'))
-                fields.append(('channel',str(j),f"Kanal {j+1}: {c['role']} {labels}",st['values'].get(j,0 if not st['active'] else c['off']),0,255))
+                fields.append(('channel',str(j),f"Kanal {j+1}: {channel_name(c)} {labels}",st['values'].get(j,0 if not st['active'] else c['off']),0,255))
             a=axes(model)
             for k,label,lo,hi in PARAMS:
                 if (k in ('pan','width') and 'Pan' in a) or (k in ('tilt','height') and 'Tilt' in a) or (k=='speed' and a):
                     fields.append(('param',k,label,st[k],lo,hi))
             if a: fields.append(('param','pattern','Effekt',st['pattern'],None,None))
+            for kind,key in EFFECT_KEYS.items():
+                fields.append(('param',key,kind+'seffekt',st.get(key),None,None))
             for kind,key,label,default,lo,hi in fields:
                 values=saved.get(kind,{})
                 row=ctk.CTkFrame(box); row.pack(fill='x',pady=2)
                 enabled=tk.BooleanVar(value=key in values)
                 ctk.CTkCheckBox(row,text=label,variable=enabled).pack(side='left',padx=5)
-                if key=='pattern':
+                if key in EFFECT_KEYS.values():
+                    opts=self.effect_options(model,next(k for k,v in EFFECT_KEYS.items() if v==key),values.get(key,default)); e=ctk.CTkOptionMenu(row,values=list(opts)); e.set(next((n for n,v in opts.items() if v==values.get(key,default)),next(iter(opts)))); e.effect_options=opts
+                elif key=='pattern':
                     e=ctk.CTkOptionMenu(row,values=patterns(model)); e.set(values.get(key,default))
                 else:
                     e=ctk.CTkEntry(row,width=90); e.insert(0,str(values.get(key,default)))
@@ -743,7 +963,8 @@ class App(ctk.CTk):
                 targets={}
                 for f,model,kind,key,enabled,e,lo,hi in rows:
                     if not enabled.get(): continue
-                    if key=='pattern': v=e.get()
+                    if key in EFFECT_KEYS.values(): v=copy.deepcopy(e.effect_options[e.get()])
+                    elif key=='pattern': v=e.get()
                     else:
                         v=float(e.get().replace(',','.')) if key=='speed' or (kind=='param' and key in ('pan','tilt') and any(c['role']==key.capitalize()+' Fine' for c in model)) else int(e.get())
                         if not math.isfinite(v) or not lo<=v<=hi: raise ValueError(f'Ugyldig verdi: {f["name"]} / {key}')
@@ -762,7 +983,7 @@ class App(ctk.CTk):
             self.btn(p,'Slett preset',delete,fg_color='#a83232')
 
     def flash_key_press(self,event):
-        if self.current_page=='Showpanel' and event.keysym in self.flash_keys:
+        if self.current_page=='Sekvenser' and event.keysym in self.flash_keys:
             self.start_preset_flash('key:'+event.keysym,*self.flash_keys[event.keysym])
             return 'break'
 
@@ -797,19 +1018,32 @@ class App(ctk.CTk):
             for i,target in flash['targets'].items():
                 f=self.data['fixtures'][i]; model=self.data['models'][f['model']]
                 values={int(k):v for k,v in target['channel'].items()}
-                params=target['param']
+                params=dict(target['param'])
+                if 'pattern' in params and 'movement_effect' not in params: params['movement_effect']=None
                 if params:
                     base=self.fixture_state(i)
                     motion=flash['motion'].setdefault(i,{k:copy.deepcopy(base[k]) for k in ('phase','elapsed','random','target')})
                     st={**base,**motion,**params}
                     pos=self.motion_position(st,f,dt)
-                    motion.update({k:st[k] for k in motion})
+                    motion.update({k:st[k] for k in ('phase','elapsed','random','target')})
                     for j,c in enumerate(model):
                         role=c['role']
                         for axis,keys in [('Pan',{'pan','width','pattern','speed'}),('Tilt',{'tilt','height','pattern','speed'})]:
                             if role in (axis,axis+' Fine') and keys & params.keys():
                                 q=round(pos[axis=='Tilt']/255*65535)
                                 values[j]=q%256 if role.endswith('Fine') else q//256
+                for kind,key in EFFECT_KEYS.items():
+                    if key not in params: continue
+                    base=self.fixture_state(i); old=effect_values(base.get(key),model,f,base,base.get(key+'_time',0),kind)
+                    clock=flash['motion'].setdefault(i,{})
+                    clock[key+'_time']=clock.get(key+'_time',0)+dt
+                    new=effect_values(params[key],model,f,{**base,**params},clock[key+'_time'],kind)
+                    for j in old.keys()-new.keys():
+                        c=model[j]; role=c['role']; v=base['values'].get(j,c['off']) if base['active'] or str(j) in base.get('partial',[]) else 0
+                        if role in ('Pan','Pan Fine','Tilt','Tilt Fine') and (base['active'] or role in base.get('partial_motion',[])):
+                            q=round(base.get('base_position',(0,0))[role.startswith('Tilt')]/255*65535); v=q%256 if role.endswith('Fine') else q//256
+                        values.setdefault(j,v)
+                    values.update(new)
                 for j,v in values.items():
                     self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
 
@@ -832,7 +1066,10 @@ class App(ctk.CTk):
         for fid,target in item['targets'].items():
             i,f=fixtures[fid]; st=states.setdefault(i,dict(values={},pattern='Statisk',pan=128,tilt=128,width=40,height=30,speed=.2,phase=0,active=False,random=(0,0),target=(0,0),elapsed=0))
             st['values'].update({int(k):v for k,v in target['channel'].items()})
-            st.update(target['param'])
+            if 'pattern' in target['param'] and 'movement_effect' not in target['param']: st['movement_effect']=None
+            st.update(copy.deepcopy(target['param']))
+            for key in EFFECT_KEYS.values():
+                if key in target['param']: st[key+'_time']=0
             if not st['active']:
                 st['partial']=list(set(st.get('partial',[])) | set(target['channel']))
                 if target['param']:
@@ -880,6 +1117,11 @@ class App(ctk.CTk):
         status=ctk.CTkLabel(p,text=''); status.pack(anchor='w',padx=14,pady=4)
         self.previews[i]=(None,status)
         model=self.data['models'][f['model']]; items={k:(label,default) for k,label,default in display_items(model)}
+        for kind,key in EFFECT_KEYS.items():
+            opts=self.effect_options(model,kind,s.get(key))
+            if len(opts)>1:
+                ctk.CTkLabel(p,text=kind+'seffekt').pack(anchor='w',padx=8)
+                menu=ctk.CTkOptionMenu(p,values=list(opts),command=lambda v,key=key,opts=opts:self.select_effect(i,key,opts[v])); menu.set(next((n for n,e in opts.items() if e==s.get(key)),next(iter(opts)))); menu.pack(fill='x',padx=8,pady=4)
         order=[k for k in f.get('display_order',[]) if k in items]; order += [k for k in items if k not in order]
         params={k:(label,lo,hi) for k,label,lo,hi in PARAMS}
         def draw(parent,k):
@@ -983,6 +1225,7 @@ class App(ctk.CTk):
     def head_param(self,i,k,v):
         self.stop_playback()
         s=self.fixture_state(i); s[k]=v; s['active']=True
+        if k=='pattern': s['movement_effect']=None
     def all_pattern(self,v):
         for i,f in enumerate(self.data['fixtures']):
             if v in patterns(self.data['models'][f['model']]): self.head_param(i,'pattern',v)
@@ -1050,6 +1293,7 @@ class App(ctk.CTk):
     def set_param(self,k,v):
         for i in self.selected:s=self.fixture_state(i); s[k]=v; s['active']=True
     def zero(self):
+        self.stop_effect_test()
         self.stop_sequence_takeover()
         self.stop_playback(); self.release_flashes(); self.states.clear()
         self.frames={u:bytearray(512) for u in range(1,9)}
@@ -1096,7 +1340,7 @@ class App(ctk.CTk):
             button(card,'Frigi armaturens kanaler',lambda i=i:self.release_raw(i)).pack(fill='x',padx=8,pady=4)
             for j,c in enumerate(self.data['models'][f['model']]):
                 row=tk.Frame(card,bg=bg); row.pack(fill='x',padx=5,pady=2)
-                tk.Label(row,text=c.get('name') or c['role'],width=15,anchor='w',bg=bg,fg=fg,font=('Arial',10)).pack(side='left')
+                tk.Label(row,text=channel_name(c),width=15,anchor='w',bg=bg,fg=fg,font=('Arial',10)).pack(side='left')
                 value=self.frames[f['universe']][f['address']-1+j]
                 live=tk.Label(row,text=f'{value:03}',width=3,bg=bg,fg=fg,font=('Consolas',15,'bold')); live.pack(side='left',padx=4)
                 entry=tk.Entry(row,width=5,bg='#344e6c',fg=fg,insertbackground=fg,relief='flat',font=('Arial',11)); entry.insert(0,str(value)); entry.pack(side='left',padx=3)
@@ -1139,14 +1383,23 @@ class App(ctk.CTk):
         for i,f in enumerate(self.data['fixtures']):
             s=states.get(i)
             if s is None: continue
-            if not s['active'] and not s.get('partial') and not s.get('partial_motion') and not s.get('raw') and not any(k[0]==i for k in flashes):continue
+            if not s['active'] and not any(s.get(k) for k in EFFECT_KEYS.values()) and not s.get('partial') and not s.get('partial_motion') and not s.get('raw') and not any(k[0]==i for k in flashes):continue
             pos=self.motion_position(s,f,dt)
-            s['position']=pos
+            s['base_position']=list(pos); s['position']=pos
+            model=self.data['models'][f['model']]; effects={}
+            for kind,key in EFFECT_KEYS.items():
+                if s.get(key):
+                    s[key+'_time']=s.get(key+'_time',0)+dt
+                    effects.update(effect_values(s[key],model,f,s,s[key+'_time'],kind))
+            for axis in ('Pan','Tilt'):
+                coarse=next((j for j,c in enumerate(model) if c['role']==axis),None); fine=next((j for j,c in enumerate(model) if c['role']==axis+' Fine'),None)
+                if coarse in effects: pos[axis=='Tilt']=(effects[coarse]*256+effects.get(fine,0))/65535*255 if fine is not None else effects[coarse]
             for j,c in enumerate(self.data['models'][f['model']]):
                 role=c['role']; v=s['values'].get(j,next((x['button_off'] for x in controls(c) if x.get('control')=='Toggle'),c['off']))
                 if role in ['Pan','Pan Fine','Tilt','Tilt Fine']:
                     q=round(pos[role.startswith('Tilt')]/255*65535); v=q%256 if role.endswith('Fine') else q//256
                 if not s['active'] and not (str(j) in s.get('partial',[]) or role in s.get('partial_motion',[])): v=0
+                if j in effects: v=effects[j]
                 if str(j) in s.get('raw',{}): v=s['raw'][str(j)]
                 if (i,j) in flashes: v=flashes[i,j][0]
                 frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
@@ -1162,6 +1415,7 @@ class App(ctk.CTk):
             self.frames={u:bytearray(512) for u in range(1,9)}
             self.render_states(self.sequence_takeover['states'],self.frames,dt,{})
         else:
+            self.apply_effect_test(dt)
             self.apply_takeover(dt)
         self.dmx_output.publish(self.frames[1])
         status = self.dmx_output.get_status()
