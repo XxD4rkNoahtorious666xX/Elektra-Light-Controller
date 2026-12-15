@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('ElektraLogo-01.ico', '.')]
+datas = [('ELC+.ico', '.')]
 binaries = []
 hiddenimports = []
 tmp_ret = collect_all('customtkinter')
@@ -44,7 +44,7 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     version='version.txt',
-    icon=['ElektraLogo-01.ico'],
+    icon=['ELC+.ico'],
 )
 coll = COLLECT(
     exe,

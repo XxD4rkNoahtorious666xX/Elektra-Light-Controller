@@ -53,14 +53,14 @@ def validate(models,fixtures):
 
 def load():
     d=json.loads(DATA.read_text(encoding='utf-8')) if DATA.exists() else {'models':{},'fixtures':[]}
-    d.setdefault('show_buttons',[]); d.setdefault('scenes',{}); d.setdefault('model_groups',{})
+    d.setdefault('scenes',{}); d.setdefault('model_groups',{})
     for f in d['fixtures']: f.setdefault('id',uuid.uuid4().hex)
     return d
 
 class App(ctk.CTk):
     def __init__(self):
         super().__init__(); self.title('Elektra Moving Head Control'); self.geometry('1200x800'); self.minsize(850,600)
-        self.playback=None; self.play_status=None; self.flashes={}; self.dev_mode=False; self.data=load(); self.expanded_sections=set(); self.states={}; self.frames={u:bytearray(512) for u in range(1,9)}; self.selected=set(); self.monitor=None; self.monitor_window=None; self.external_monitor=None; self.external_universe=None; self.last=time.monotonic()
+        self.flashes={}; self.dev_mode=False; self.data=load(); self.expanded_sections=set(); self.states={}; self.frames={u:bytearray(512) for u in range(1,9)}; self.selected=set(); self.monitor=None; self.monitor_window=None; self.external_monitor=None; self.external_universe=None; self.last=time.monotonic()
         self.nav=ctk.CTkFrame(self,width=210,fg_color='#20334B'); self.nav.pack(side='left',fill='y',padx=8,pady=8)
         ctk.CTkLabel(self.nav,text='ELEKTRA\nMoving Head Control',font=('Arial',20,'bold')).pack(pady=24,padx=10)
         self.nav_items=ctk.CTkFrame(self.nav,fg_color='transparent'); self.nav_items.pack(fill='x')
@@ -85,7 +85,6 @@ class App(ctk.CTk):
     def close_app(self):
         if self.closing: return
         self.closing = True
-        self.stop_playback()
         self.dmx_output.stop()
         self.dmx_status.configure(text='Stopper DMX ...')
         self.wait_for_dmx()
@@ -100,7 +99,7 @@ class App(ctk.CTk):
     
     def rebuild_nav(self):
         for w in self.nav_items.winfo_children(): w.destroy()
-        items=[('Lysstyring',self.control),('Custom scener',self.scenes_page),('Showpanel',self.show_page)]
+        items=[('Lysstyring',self.control),('Custom scener',self.scenes_page)]
         if self.dev_mode:
             ctk.CTkLabel(self.nav_items,text='DEV-MODE',text_color='#ffbd65').pack(pady=4)
             items += [('Armaturer',self.fixtures),('Armaturmodeller',self.models),('DMX Monitor',self.monitor_page)]
@@ -119,7 +118,6 @@ class App(ctk.CTk):
             kw.setdefault("height",40); kw.setdefault("font",("Arial",15))
         b=ctk.CTkButton(p,text=t,command=fn,**kw); b.pack(fill='x',padx=8,pady=4); return b
     def page(self,title):
-        self.play_status=None
         self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur"); self.release_flashes(); self.monitor=None; self.previews={}; self.control_refresh=[]
         for w in self.body.winfo_children(): w.destroy()
         ctk.CTkLabel(self.body,text=title,font=('Arial',26,'bold')).pack(anchor='w',padx=20,pady=12)
@@ -127,7 +125,7 @@ class App(ctk.CTk):
     def save(self,d,reset=True):
         if not self.dev_mode: raise PermissionError("Dev-mode kreves for å endre konfigurasjon")
         validate(d['models'],d['fixtures']); tmp=DATA.with_suffix('.tmp'); tmp.write_text(json.dumps(d,ensure_ascii=False,indent=2),encoding='utf-8'); tmp.replace(DATA); self.data=d
-        if reset: self.stop_playback(); self.states.clear(); self.selected.clear()
+        if reset: self.states.clear(); self.selected.clear()
     def error(self,e): messagebox.showerror('Feil',str(e),parent=self)
     def entry(self,p,label,value=''):
         ctk.CTkLabel(p,text=label).pack(anchor='w',padx=8); e=ctk.CTkEntry(p); e.insert(0,str(value)); e.pack(fill='x',padx=8,pady=3); return e
@@ -313,7 +311,7 @@ class App(ctk.CTk):
             except Exception as e: self.error(e)
         render(); self.btn(p,'Lagre visning',save)
     def fixture_state(self,i):
-        return self.states.setdefault(i,dict(values={},pattern='Statisk',pan=128,tilt=128,width=40,height=30,speed=.2,phase=0,active=False,random=(0,0),target=(0,0),elapsed=0))
+        return self.states.setdefault(i,dict(values={},pattern='Statisk',pan=128,tilt=128,width=40,height=30,speed=.2,phase=0,active=False,on=False,random=(0,0),target=(0,0),elapsed=0))
     def control(self):
         p=self.page('Lysstyring'); self.control_panel=p; self.previews={}
         if not self.data['fixtures']:
@@ -327,7 +325,7 @@ class App(ctk.CTk):
         bar=ctk.CTkFrame(p,fg_color='#20334B'); bar.pack(fill='x',pady=(0,12))
         ctk.CTkLabel(bar,text='Alle armaturer',font=('Arial',18,'bold')).pack(anchor='w',padx=12,pady=8)
         actions=ctk.CTkFrame(bar,fg_color='transparent'); actions.pack(fill='x',padx=8,pady=(0,8))
-        for text,fn,color in [('Stopp bevegelse',self.stop_all,'#405675')]:
+        for text,fn,color in [('Alle på',lambda:self.all_lights(True),'#28734e'),('Alle av',lambda:self.all_lights(False),'#a83232'),('Stopp bevegelse',self.stop_all,'#405675')]:
             ctk.CTkButton(actions,text=text,command=fn,fg_color=color).pack(side='left',expand=True,fill='x',padx=4)
         opt=ctk.CTkOptionMenu(bar,values=PATTERNS,command=self.all_pattern); opt.set('Felles effekt'); opt.pack(fill='x',padx=12,pady=(0,10))
         grid=ctk.CTkFrame(p,fg_color='transparent'); grid.pack(fill='both',expand=True)
@@ -360,32 +358,20 @@ class App(ctk.CTk):
         except Exception as e: return self.error(e)
         messagebox.showinfo('Scene lagret',f'{name} er tilgjengelig under Custom scener.',parent=self)
         self.scenes_page()
-    def activate_scene(self,name,show=True):
-        if show: self.stop_playback()
-        if name not in self.data['scenes']: return False
+    def activate_scene(self,name):
         self.release_flashes(); scene=self.data['scenes'][name]; new={}; skipped=[]
         for i,f in enumerate(self.data['fixtures']):
             entry=scene.get(f['id'])
             if entry is None or electrical_model(entry['model'])!=electrical_model(self.data['models'][f['model']]):
                 skipped.append(f['name']); continue
-            st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}
-            # Preserve the visible output of legacy scenes with light gating.
-            if st.pop('on',True) is False:
-                for j,c in enumerate(self.data['models'][f['model']]):
-                    if c['role'] in ['Dimmer','Shutter','Rød','Grønn','Blå','Hvit']: st['values'][j]=c['off']
-            new[i]=st
-        if not new:
-            if show: self.error('Ingen kompatible armaturer i scenen')
-            return False
-        if skipped and not show: return False
+            st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}; new[i]=st
+        if not new: return self.error('Ingen kompatible armaturer i scenen')
         if skipped and not messagebox.askyesno('Endret armaturkonfigurasjon','Disse armaturene nullstilles fordi de ikke finnes i scenen eller modellen er endret:\n'+', '.join(skipped)+'\nFortsette?',parent=self): return
         self.states=new; self.frames={u:bytearray(512) for u in range(1,9)}
-        if show: self.scenes_page(); self.scene_status.configure(text='Sist aktivert: '+name)
-        return True
+        self.scenes_page(); self.scene_status.configure(text='Sist aktivert: '+name)
     def delete_scene(self,name):
         if not self.require_dev(): return
         if not messagebox.askyesno('Slett scene',f'Slette {name}?',parent=self): return
-        if any(step['scene']==name for b in self.data['show_buttons'] for step in b['steps']): return self.error('Scenen brukes av en showknapp. Fjern koblingen først.')
         d=copy.deepcopy(self.data); del d['scenes'][name]
         try: self.save(d,reset=False)
         except Exception as e: return self.error(e)
@@ -404,85 +390,15 @@ class App(ctk.CTk):
             if self.dev_mode: self.btn(card,'Oppdater fra nåværende lysoppsett',lambda n=name:self.save_scene(n))
             if self.dev_mode: self.btn(card,'Slett scene',lambda n=name:self.delete_scene(n),fg_color='#a83232')
         if not self.data['scenes']: ctk.CTkLabel(p,text='Ingen lagrede scener ennå.').pack(pady=20)
-    def playback_message(self,text):
-        self.playback_text=text
-        if self.play_status is not None and self.play_status.winfo_exists():
-            self.play_status.configure(text=text)
-    def stop_playback(self):
-        if self.playback is not None:
-            self.playback=None; self.playback_message('Stoppet – siste scene beholdes')
-    def show_page(self):
-        p=self.page('Showpanel')
-        self.play_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en showknapp')); self.play_status.pack(pady=8)
-        self.btn(p,'Stopp sekvens',self.stop_playback,fg_color='#a83232')
-        if self.dev_mode: self.btn(p,'+ Ny showknapp',self.show_editor)
-        grid=ctk.CTkFrame(p,fg_color='transparent'); grid.pack(fill='x')
-        for col in range(2): grid.grid_columnconfigure(col,weight=1,uniform='show')
-        for i,b in enumerate(self.data['show_buttons']):
-            card=ctk.CTkFrame(grid); card.grid(row=i//2,column=i%2,sticky='nsew',padx=6,pady=6)
-            self.btn(card,b['name'],lambda b=b:self.start_playback(b),height=80,font=('Arial',20,'bold'),fg_color=b.get('color','#344e6c'))
-            ctk.CTkLabel(card,text=f"{len(b['steps'])} scene(r) · "+('Loop' if b['loop'] else 'Én gang')).pack()
-            if self.dev_mode: self.btn(card,'Rediger',lambda i=i:self.show_editor(i))
-    def show_editor(self,index=None):
-        if not self.require_dev(): return
-        names=list(self.data['scenes'])
-        if not names: return self.error('Lagre minst én scene først')
-        b=self.data['show_buttons'][index] if index is not None else {}
-        p=self.page('Rediger showknapp'); name=self.entry(p,'Knappnavn',b.get('name','')); color=self.entry(p,'Knappfarge (hex)',b.get('color','#344e6c'))
-        loop=tk.BooleanVar(value=b.get('loop',False)); ctk.CTkCheckBox(p,text='Gjenta sekvens (loop)',variable=loop).pack(anchor='w',padx=8,pady=8)
-        area=ctk.CTkFrame(p); area.pack(fill='x'); rows=[]
-        def move(item,delta):
-            i=rows.index(item); j=i+delta
-            if 0<=j<len(rows): rows[i],rows[j]=rows[j],rows[i]; reorder()
-        def reorder():
-            for row,_,_ in rows: row.pack_forget()
-            for row,_,_ in rows: row.pack(fill='x',pady=3)
-        def add(step=None):
-            step=step or {}; row=ctk.CTkFrame(area); scene=ctk.CTkOptionMenu(row,values=names); scene.set(step.get('scene',names[0])); scene.pack(side='left',fill='x',expand=True,padx=4)
-            seconds=ctk.CTkEntry(row,width=90); seconds.insert(0,str(step.get('seconds',5))); seconds.pack(side='left',padx=4)
-            item=(row,scene,seconds); rows.append(item)
-            for t,d in [('↑',-1),('↓',1)]: ctk.CTkButton(row,text=t,width=30,command=lambda d=d:move(item,d)).pack(side='left')
-            ctk.CTkButton(row,text='−',width=30,command=lambda:(rows.remove(item),row.destroy())).pack(side='left'); reorder()
-        ctk.CTkLabel(area,text='Scene | Varighet (sekunder) | Rekkefølge').pack(anchor='w')
-        for step in b.get('steps',[{}]): add(step)
-        self.btn(p,'+ Legg til scene',add)
-        def save():
-            try:
-                n=name.get().strip(); col=color.get().strip(); assert n and rows,'Oppgi navn og minst én scene'; assert len(col)==7 and col.startswith('#'),'Bruk hex-farge'; int(col[1:],16)
-                steps=[dict(scene=sc.get(),seconds=float(sec.get().replace(',','.'))) for _,sc,sec in rows]
-                assert all(x['scene'] in names and math.isfinite(x['seconds']) and .1<=x['seconds']<=86400 for x in steps),'Varighet må være 0,1–86400 sekunder'
-                d=copy.deepcopy(self.data); item=dict(name=n,color=col,loop=loop.get(),steps=steps)
-                if index is None: d['show_buttons'].append(item)
-                else: d['show_buttons'][index]=item
-                self.save(d,reset=False); self.show_page()
-            except Exception as e: self.error(e)
-        self.btn(p,'Lagre knapp',save)
-        if index is not None:
-            def delete():
-                if not messagebox.askyesno('Slett','Slette showknappen?',parent=self): return
-                d=copy.deepcopy(self.data); d['show_buttons'].pop(index); self.save(d,reset=False); self.show_page()
-            self.btn(p,'Slett knapp',delete,fg_color='#a83232')
-    def start_playback(self,b):
-        self.stop_playback(); self.release_flashes(); self.playback=dict(button=copy.deepcopy(b),index=0,deadline=0); self.advance_playback()
-    def advance_playback(self):
-        p=self.playback
-        if p is None or time.monotonic()<p['deadline']: return
-        b=p['button']; steps=b['steps']; i=p['index']
-        if i>=len(steps):
-            if not b['loop']:
-                self.playback=None; self.playback_message('Ferdig – siste scene beholdes'); return
-            i=0
-        step=steps[i]
-        if not self.activate_scene(step['scene'],show=False):
-            self.playback=None; self.playback_message('Stoppet: inkompatibel eller manglende scene '+step['scene']); return
-        p['index']=i+1; p['deadline']=time.monotonic()+step['seconds']; self.playback_message(f"{b['name']} · {i+1}/{len(steps)} · {step['scene']}")
-        if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
     def head_card(self,p,i,f):
         s=self.fixture_state(i)
         ctk.CTkLabel(p,text=f['name'],font=('Arial',22,'bold')).pack(anchor='w',padx=14,pady=(12,0))
         ctk.CTkLabel(p,text=f"{f['model']}  •  U{f['universe']} / DMX {f['address']}",text_color='#a9bfd8').pack(anchor='w',padx=14)
         status=ctk.CTkLabel(p,text=''); status.pack(anchor='w',padx=14,pady=4)
         self.previews[i]=(None,status)
+        row=ctk.CTkFrame(p,fg_color='transparent'); row.pack(fill='x',padx=8,pady=4)
+        for text,on,color in [('Lys på',True,'#28734e'),('Lys av',False,'#a83232')]:
+            ctk.CTkButton(row,text=text,width=90,fg_color=color,command=lambda on=on:self.head_light(i,on)).pack(side='left',fill='x',expand=True,padx=4)
         model=self.data['models'][f['model']]; items={k:(label,default) for k,label,default in display_items(model)}
         order=[k for k in f.get('display_order',[]) if k in items]; order += [k for k in items if k not in order]
         params={k:(label,lo,hi) for k,label,lo,hi in PARAMS}
@@ -526,7 +442,6 @@ class App(ctk.CTk):
         if mode=='Flash':
             b=self.btn(p,name+' · FLASH',lambda:None,fg_color='#344e6c')
             def press(event):
-                self.stop_playback()
                 if (i,j) not in self.flashes:
                     self.flashes[i,j]=(c['button_on'],None if c.get('restore',True) else c['button_off'],b)
                     b.configure(fg_color='#28734e')
@@ -552,8 +467,7 @@ class App(ctk.CTk):
             self.control_refresh.append(lambda:opt.set(next((n for n,v in choices.items() if v==self.fixture_state(i)['values'].get(j,c['off'])), 'Velg verdi')))
     def release_flashes(self,event=None):
         for (i,j),(_,release,b) in list(self.flashes.items()):
-            if release is not None:
-                st=self.fixture_state(i); st['active']=True; st['values'][j]=round(release)
+            if release is not None: self.set_channel(i,j,release)
             if b.winfo_exists(): b.configure(fg_color='#344e6c')
         self.flashes.clear()
     def check_flash_focus(self,event=None):
@@ -580,8 +494,16 @@ class App(ctk.CTk):
     def choose_channel(self,i,j,v):
         self.set_channel(i,j,v); self.control()
     def head_param(self,i,k,v):
-        self.stop_playback()
         s=self.fixture_state(i); s[k]=v; s['active']=True
+    def head_light(self,i,on,refresh=True):
+        s=self.fixture_state(i); s['active']=True; s['on']=on
+        if on:
+            for j,c in enumerate(self.data['models'][self.data['fixtures'][i]['model']]):
+                if c['role'] in ['Dimmer','Shutter'] and s['values'].get(j,c['off'])==c['off']:s['values'][j]=c['max']
+        if refresh:self.control()
+    def all_lights(self,on):
+        for i in range(len(self.data['fixtures'])):self.head_light(i,on,False)
+        self.control()
     def all_pattern(self,v):
         for i,f in enumerate(self.data['fixtures']):
             if v in patterns(self.data['models'][f['model']]): self.head_param(i,'pattern',v)
@@ -589,12 +511,13 @@ class App(ctk.CTk):
     def stop_all(self):self.all_pattern('Statisk')
     def update_previews(self):
         for i,(canvas,status) in getattr(self,'previews',{}).items():
-            s=self.fixture_state(i); status.configure(text=s['pattern'])
+            s=self.fixture_state(i); status.configure(text=('● Lys på' if s['on'] else '○ Lys av')+'  |  '+s['pattern'],text_color='#80d6a3' if s['on'] else '#a9bfd8')
             if canvas is None: continue
             w=max(1,canvas.winfo_width()); h=max(1,canvas.winfo_height()); canvas.delete('all')
             canvas.create_line(w/2,8,w/2,h-8,fill='#405675'); canvas.create_line(8,h/2,w-8,h/2,fill='#405675')
             x,y=s.get('position',(0,0)); x=8+x/255*max(0,w-16); y=8+y/255*max(0,h-16)
-            canvas.create_oval(x-5,y-5,x+5,y+5,fill='#73b7ff',outline='')
+            canvas.create_oval(x-5,y-5,x+5,y+5,fill='#73b7ff' if s['on'] else '#8291a5',outline='')
+            status.configure(text=('● Lys på' if s['on'] else '○ Lys av')+'  |  '+s['pattern'],text_color='#80d6a3' if s['on'] else '#a9bfd8')
     def scroll_slider_wheel(self,event):
         # Run before the slider's own widget/class bindings, and stop propagation.
         canvas=self.scroll_page._parent_canvas
@@ -623,15 +546,22 @@ class App(ctk.CTk):
             s.set(max(lo,min(hi,quantize(v)))); l.configure(text=f'{label}: {fmt(v)}')
         return refresh
     def set_channel(self,i,j,v):
-        self.stop_playback()
         s=self.fixture_state(i); s['active']=True; s['values'][j]=round(v)
+        c=self.data['models'][self.data['fixtures'][i]['model']][j]
+        if c['role'] in ['Dimmer','Shutter','Rød','Grønn','Blå','Hvit'] and v!=c['off']:
+            s['on']=True
         for refresh in self.control_refresh: refresh()
     def set_param(self,k,v):
         for i in self.selected:s=self.fixture_state(i); s[k]=v; s['active']=True
-    def zero(self):self.stop_playback(); self.release_flashes(); self.states.clear(); self.frames={u:bytearray(512) for u in range(1,9)}; self.control()
+    def set_on(self,on):
+        for i in self.selected:
+            s=self.fixture_state(i); s['active']=True;s['on']=on
+            for j,c in enumerate(self.data['models'][self.data['fixtures'][i]['model']]):
+                if c['role'] in ['Dimmer','Shutter'] and on and s['values'].get(j,c['off'])==c['off']:s['values'][j]=c['max']
+        self.control()
+    def zero(self):self.release_flashes(); self.states.clear(); self.frames={u:bytearray(512) for u in range(1,9)}; self.control()
     def tick(self):
         if self.closing: return
-        self.advance_playback()
         now=time.monotonic(); dt=min(.1,now-self.last); self.last=now; self.frames={u:bytearray(512) for u in range(1,9)}
         for i,f in enumerate(self.data['fixtures']):
             s=self.fixture_state(i)
@@ -649,6 +579,7 @@ class App(ctk.CTk):
                 role=c['role']; v=s['values'].get(j,next((x['button_off'] for x in controls(c) if x.get('control')=='Toggle'),c['off']))
                 if role in ['Pan','Pan Fine','Tilt','Tilt Fine']:
                     q=round(pos[role.startswith('Tilt')]/255*65535); v=q%256 if role.endswith('Fine') else q//256
+                elif role in ['Dimmer','Shutter','Rød','Grønn','Blå','Hvit'] and not s['on']:v=c['off']
                 if not s['active']: v=0
                 if (i,j) in self.flashes: v=self.flashes[i,j][0]
                 self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))

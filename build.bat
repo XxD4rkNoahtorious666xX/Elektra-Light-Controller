@@ -20,8 +20,8 @@ echo Bygger programmet...
     --onedir ^
     --windowed ^
     --name "Elektra Moving Head Control" ^
-    --icon="ElektraLogo-01.ico" ^
-    --add-data "ElektraLogo-01.ico;." ^
+    --icon="ELC+.ico" ^
+    --add-data "ELC+.ico;." ^
     --version-file version.txt ^
     --collect-all customtkinter ^
     --collect-all usb ^
