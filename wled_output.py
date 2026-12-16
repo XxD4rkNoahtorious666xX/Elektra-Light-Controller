@@ -4,7 +4,8 @@ import json
 import re
 import threading
 import time
-import urllib.request
+import http.client
+import socket
 from urllib.parse import urlsplit
 
 
@@ -16,6 +17,25 @@ def normalize_host(value):
     if not parsed.hostname or (parsed.port is not None and not 1 <= parsed.port <= 65535):
         raise ValueError("Ugyldig WLED-adresse")
     return value
+
+
+def normalize_mac(value):
+    if not isinstance(value,str):
+        raise ValueError("MAC-adresse mangler")
+    mac=value.strip().lower().replace(":","").replace("-","").replace(".","")
+    if not re.fullmatch(r"[0-9a-f]{12}",mac) or mac in ("000000000000","ffffffffffff"):
+        raise ValueError("Ugyldig MAC-adresse (12 heksadesimale tegn)")
+    return mac
+
+
+def format_mac(value):
+    if not value: return "Ikke registrert"
+    mac=normalize_mac(value)
+    return ":".join(mac[i:i+2].upper() for i in range(0,12,2))
+
+
+class IdentityBlocked(Exception):
+    pass
 
 
 def byte(value):
@@ -61,18 +81,20 @@ def normalize_state(state):
 
 
 class WLEDOutput(threading.Thread):
-    """One serial worker per physical device; latest command replaces pending commands."""
-    def __init__(self, host, timeout=1.2):
+    """Serial network worker. No write without a configured, freshly verified MAC."""
+    def __init__(self, host, timeout=1.2, expected_mac=None):
         super().__init__(daemon=True)
         self.host = normalize_host(host)
+        self.expected_mac = normalize_mac(expected_mac) if expected_mac else None
         self.timeout = timeout
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._stop_event = threading.Event()
         self._desired = None
         self._last_sent = None
-        self._status = dict(online=False, message="Kobler til …", state=None, effects=[], palettes=[], segment_names={})
-        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._status = dict(online=False, message="Kobler til …", state=None, effects=[], palettes=[],
+                            segment_names={}, identity="pending" if self.expected_mac else "unverified",
+                            expected_mac=self.expected_mac, observed_mac=None, device_name="")
 
     def publish(self, state):
         with self._lock:
@@ -89,55 +111,102 @@ class WLEDOutput(threading.Thread):
         self._stop_event.set()
         self._wake.set()
 
-    def _request(self, path, payload=None):
+    def _connection(self):
+        # Resolve once per verification/write pair; never follow redirects.
+        # Reuse the same TCP connection when the WLED firmware permits keep-alive.
+        parsed=urlsplit("http://"+self.host)
+        ip=socket.gethostbyname(parsed.hostname)
+        return http.client.HTTPConnection(ip,parsed.port or 80,timeout=self.timeout)
+
+    def _request(self, connection, path, payload=None):
         body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
-        req = urllib.request.Request("http://" + self.host + path, data=body,
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
-        with self._opener.open(req, timeout=self.timeout) as response:
-            return json.loads(response.read(1024 * 1024))
+        connection.request("GET" if body is None else "POST",path,body=body,
+                           headers={"Content-Type":"application/json","Accept":"application/json","Host":self.host})
+        response=connection.getresponse()
+        raw=response.read(1024*1024+1)
+        if response.status!=200 or len(raw)>1024*1024:
+            raise ValueError("Ugyldig HTTP-svar fra WLED: "+str(response.status))
+        return json.loads(raw)
+
+    def _verify_identity(self,info):
+        if not isinstance(info,dict):
+            raise ValueError("Ikke et gyldig WLED-svar")
+        try: observed=normalize_mac(info.get("mac"))
+        except ValueError: observed=None
+        device_name=str(info.get("name") or "")[:100]
+        if observed is None:
+            identity="no_mac"; message="MAC kan ikke verifiseres"
+        elif self.expected_mac is None:
+            identity="unverified"; message="Bekreft MAC i Dev-mode"
+        elif self.expected_mac!=observed:
+            identity="mismatch"; message="Feil enhet – styring blokkert"
+        else:
+            identity="verified"; message="Tilkoblet · MAC verifisert"
+        with self._lock:
+            self._status.update(online=identity=="verified", identity=identity, message=message,
+                                observed_mac=observed, device_name=device_name)
+            if identity!="verified":
+                # Never expose the wrong device's segment data as this fixture.
+                self._status.update(state=None,effects=[],palettes=[],segment_names={})
+        if identity!="verified":
+            raise IdentityBlocked(message)
+        return observed
 
     def _poll(self):
-        data = self._request("/json")
-        state = normalize_state(data["state"])
-        if not isinstance(data.get("info"), dict):
-            raise ValueError("Ikke et gyldig WLED-svar")
+        connection=self._connection()
+        try: data=self._request(connection,"/json")
+        finally: connection.close()
+        self._verify_identity(data.get("info"))
+        state=normalize_state(data["state"])
         with self._lock:
-            self._status = dict(online=True, message="Tilkoblet", state=state,
-                                effects=data.get("effects", []), palettes=data.get("palettes", []),
+            self._status.update(state=state,effects=data.get("effects",[]),palettes=data.get("palettes",[]),
                                 segment_names=segment_names(data["state"]))
         return state
 
+    def _send_verified(self):
+        # Verify again immediately before each POST, even if the last poll succeeded.
+        # No speculative retry of a write without a fresh identity check.
+        if not self.expected_mac or self._stop_event.is_set(): return
+        connection=self._connection()
+        try:
+            self._verify_identity(self._request(connection,"/json/info"))
+            with self._lock:
+                desired=copy.deepcopy(self._desired)
+            if desired is None or desired==self._last_sent or self._stop_event.is_set(): return
+            result=self._request(connection,"/json/state",{**desired,"tt":0})
+            if not isinstance(result,dict) or result.get("success") is not True:
+                raise ValueError("WLED avviste kommandoen")
+            self._last_sent=desired
+        finally: connection.close()
+
     def run(self):
-        next_poll = 0.0
-        online = False
+        next_poll=0.0
+        verified=False
         while not self._stop_event.is_set():
             try:
-                now = time.monotonic()
-                if now >= next_poll:
-                    observed = self._poll()
-                    if not online:
-                        self._last_sent = observed
-                    online = True
-                    next_poll = now + 5
+                now=time.monotonic()
+                if now>=next_poll:
+                    observed=self._poll()
+                    if not verified: self._last_sent=observed
+                    verified=True
+                    next_poll=now+5
                 with self._lock:
-                    desired = copy.deepcopy(self._desired)
-                if desired is not None and desired != self._last_sent:
-                    if self._stop_event.is_set():
-                        break
-                    result = self._request("/json/state", {**desired, "tt": 0})
-                    if not isinstance(result, dict) or result.get("success") is not True:
-                        raise ValueError("WLED avviste kommandoen")
-                    self._last_sent = desired
-                    with self._lock:
-                        self._status.update(online=True, message="Tilkoblet")
-                self._wake.wait(.10 if online else .5)
+                    pending=self._desired is not None and self._desired!=self._last_sent
+                if pending: self._send_verified()
+                self._wake.wait(.10)
                 self._wake.clear()
-                # Throttle even if a slider constantly schedules changes.
                 self._stop_event.wait(.06)
+            except IdentityBlocked:
+                verified=False
+                self._last_sent=None
+                next_poll=0
+                self._stop_event.wait(2.0)
             except Exception as exc:
-                online = False
+                verified=False
                 with self._lock:
-                    self._status.update(online=False, message="Frakoblet / feil", error=str(exc))
-                self._last_sent = None
-                next_poll = 0
+                    self._status.update(online=False,message="Frakoblet / feil",
+                                        identity="offline" if self.expected_mac else "unverified",
+                                        observed_mac=None, device_name="", error=str(exc))
+                self._last_sent=None
+                next_poll=0
                 self._stop_event.wait(1.5)

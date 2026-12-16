@@ -5,7 +5,7 @@ import json, math, time, random, copy, uuid
 from pathlib import Path
 import os, sys
 from dmx_output import DMXOutput
-from wled_output import WLEDOutput, normalize_host, normalize_state
+from wled_output import WLEDOutput, normalize_host, normalize_state, normalize_mac, format_mac
 
 ROOT=Path(__file__).resolve().parent
 if getattr(sys, 'frozen', False):
@@ -158,7 +158,7 @@ def apply_wled_values(state,values):
 def validate_wled_devices(d):
     devices=d.setdefault('wled_devices',[])
     if not isinstance(devices,list): raise ValueError('Ugyldig WLED-konfigurasjon')
-    ids={f['id'] for f in d['fixtures']}; hosts=set()
+    ids={f['id'] for f in d['fixtures']}; hosts=set(); macs=set()
     for device in devices:
         if not isinstance(device,dict) or not isinstance(device.get('id'),str) or not device['id'] or device['id'] in ids:
             raise ValueError('Ugyldig eller duplisert WLED-ID')
@@ -167,6 +167,11 @@ def validate_wled_devices(d):
         host=normalize_host(device['host'])
         if host in hosts: raise ValueError('Denne WLED-adressen er allerede lagt til')
         device['host']=host; ids.add(device['id']); hosts.add(host)
+        # Old projects have no MAC; remain blocked until an operator confirms it.
+        mac=normalize_mac(device['mac']) if device.get('mac') else None
+        if mac and mac in macs: raise ValueError('MAC-adressen er allerede registrert på et annet WLED-armatur')
+        if mac: macs.add(mac); device['mac']=mac
+        else: device.pop('mac',None)
 
 def read_project(path):
     p=json.loads(path.read_text(encoding='utf-8'))
@@ -350,7 +355,7 @@ class App(ctk.CTk):
         self.stop_effect_test()
         self.current_page=title; self.channel_rows=[]
         self.play_status=None
-        self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur"); self.release_flashes(); self.monitor=None; self.previews={}; self.control_refresh=[]; self.wled_card_updates=[]
+        self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur","Legg til WLED-armatur","Rediger WLED-armatur"); self.release_flashes(); self.monitor=None; self.previews={}; self.control_refresh=[]; self.wled_card_updates=[]
         for w in self.body.winfo_children():
             if w is getattr(self,"channel_cache",None): w.pack_forget()
             else: w.destroy()
@@ -541,21 +546,94 @@ class App(ctk.CTk):
                 if any(f['model']==old for f in self.data['fixtures']):return self.error('Modellen er i bruk')
                 d=json.loads(json.dumps(self.data)); del d['models'][old]; self.save(d); self.models()
             self.btn(p,'Slett modell',delete,fg_color='#a83232')
+    def wled_status_color(self,info):
+        if info.get('identity') in ('mismatch','no_mac'): return '#ff7777'
+        return '#80d6a3' if info.get('online') else '#ffbd65'
+
+    def wled_blocked(self,device,info):
+        return not device.get('mac') or info.get('identity') in ('mismatch','no_mac','unverified')
+
     def fixtures(self):
         if not self.require_dev(): return
-        p=self.page('Armaturer'); self.btn(p,'+ Legg til DMX-armatur',lambda:self.fixture_editor()); self.btn(p,'+ Legg til WLED-armatur',self.wled_editor)
-        for i,f in enumerate(self.data['fixtures']):self.btn(p,f"{f['name']} | {f['model']} | U{f['universe']} / {f['address']}",lambda i=i:self.fixture_editor(i))
-        for device in self.data.get('wled_devices',[]):
-            self.btn(p,f"{device['name']} | WLED | {device['host']}",lambda ident=device['id']:self.wled_editor(ident))
+        p=self.page('Armaturer')
+        fixtures=self.data['fixtures']; devices=self.data.get('wled_devices',[])
+        # Two clearly separated sections with responsive cards.
+        def section(title,count,add_label,add_command):
+            header=ctk.CTkFrame(p,fg_color='transparent')
+            header.pack(fill='x',padx=6,pady=(12,4))
+            ctk.CTkLabel(header,text=f'{title}  ({count})',font=('Arial',20,'bold')).pack(side='left',padx=4)
+            ctk.CTkButton(header,text=add_label,command=add_command,height=38,width=150,fg_color='#28734e').pack(side='right',padx=4)
+            grid=ctk.CTkFrame(p,fg_color='transparent'); grid.pack(fill='x',padx=6,pady=(0,12))
+            cards=[]; layout=[0]
+            def reflow(event=None):
+                cols=max(1,min(3,grid.winfo_width()//278))
+                if layout[0]==cols: return
+                layout[0]=cols
+                for col in range(3): grid.grid_columnconfigure(col,weight=1 if col<cols else 0,uniform='armatur' if col<cols else '')
+                for i,card in enumerate(cards):
+                    card.grid(row=i//cols,column=i%cols,sticky='nsew',padx=5,pady=5)
+            def add_card():
+                card=ctk.CTkFrame(grid,fg_color='#20334B',corner_radius=10,border_width=1,border_color='#405675')
+                cards.append(card); return card
+            def finish():
+                if not cards: ctk.CTkLabel(grid,text='Ingen armaturer lagt til',text_color='#a9bfd8').pack(anchor='w',padx=10,pady=8)
+                else:
+                    grid.bind('<Configure>',reflow,add='+'); reflow()
+            return add_card,finish
+        add,finish=section('DMX-armaturer',len(fixtures),'+ Legg til DMX',lambda:self.fixture_editor())
+        for i,f in enumerate(fixtures):
+            card=add()
+            ctk.CTkLabel(card,text=f['name'],font=('Arial',18,'bold'),anchor='w',wraplength=235).pack(fill='x',padx=12,pady=(12,2))
+            ctk.CTkLabel(card,text=f['model'],text_color='#a9bfd8',wraplength=235,justify='left').pack(anchor='w',padx=12)
+            count=len(self.data['models'][f['model']]); end=f['address']+count-1
+            ctk.CTkLabel(card,text=f"Univers {f['universe']}  ·  DMX {f['address']:03}–{end:03}",font=('Arial',14,'bold')).pack(anchor='w',padx=12,pady=(5,0))
+            ctk.CTkLabel(card,text=f'{count} kanaler',text_color='#a9bfd8').pack(anchor='w',padx=12,pady=(0,6))
+            actions=ctk.CTkFrame(card,fg_color='transparent'); actions.pack(fill='x',padx=10,pady=(2,10))
+            ctk.CTkButton(actions,text='Rediger',command=lambda i=i:self.fixture_editor(i),height=36,width=90).pack(side='left',fill='x',expand=True,padx=(0,3))
+            ctk.CTkButton(actions,text='Synlighet',command=lambda i=i:self.visibility_editor(i),height=36,width=90,fg_color='#344e6c').pack(side='left',fill='x',expand=True,padx=(3,0))
+        finish()
+        add,finish=section('WLED-armaturer',len(devices),'+ Legg til WLED',self.wled_editor)
+        for device in devices:
+            card=add()
+            ctk.CTkLabel(card,text=device['name'],font=('Arial',18,'bold'),anchor='w',wraplength=235).pack(fill='x',padx=12,pady=(12,2))
+            ctk.CTkLabel(card,text=device['host'],text_color='#a9bfd8',wraplength=235).pack(anchor='w',padx=12)
+            ctk.CTkLabel(card,text='MAC: '+format_mac(device.get('mac')),text_color='#a9bfd8',font=('Arial',12)).pack(anchor='w',padx=12)
+            status=ctk.CTkLabel(card,text='Kobler til …',font=('Arial',14,'bold'),wraplength=235,justify='left')
+            status.pack(anchor='w',padx=12,pady=(6,0))
+            detail=ctk.CTkLabel(card,text='',font=('Arial',12),text_color='#a9bfd8',wraplength=235,justify='left')
+            detail.pack(anchor='w',padx=12,pady=(0,6))
+            self.btn(card,'Rediger / bekreft MAC' if not device.get('mac') else 'Rediger',lambda ident=device['id']:self.wled_editor(ident),height=36)
+            def update(device=device,status=status,detail=detail,cache=[None]):
+                info=self.wled_workers[wled_key(device)].status()
+                seen=info.get('observed_mac'); state=info.get('state')
+                if info.get('identity')=='mismatch':
+                    desc='Funnet: '+format_mac(seen)
+                elif not device.get('mac') and seen:
+                    desc='Funnet: '+format_mac(seen)
+                    if info.get('device_name'): desc+=' · '+info['device_name']
+                elif state is not None:
+                    desc=f"{len(state.get('seg',[]))} segmenter"
+                else: desc=''
+                value=(info['message'],self.wled_status_color(info),desc)
+                if value!=cache[0]:
+                    status.configure(text=value[0],text_color=value[1]); detail.configure(text=value[2]); cache[0]=value
+            self.wled_card_updates.append(update); update()
+        finish()
 
     def sync_wled_workers(self):
         devices={wled_key(d):d for d in self.data.get('wled_devices',[])}
         for key,worker in list(self.wled_workers.items()):
-            if key not in devices or worker.host!=devices[key]['host']:
-                worker.stop(); del self.wled_workers[key]; self.states.pop(key,None)
+            device=devices.get(key)
+            expected=device.get('mac') if device else None
+            if device is None or worker.host!=device['host'] or worker.expected_mac!=expected:
+                worker.stop(); del self.wled_workers[key]
+                # An IP change on the same verified physical device preserves the desired
+                # logical state. A changed/unconfirmed identity must never inherit it.
+                if device is None or not expected or worker.expected_mac!=expected:
+                    self.states.pop(key,None)
         for key,device in devices.items():
             if key not in self.wled_workers:
-                worker=WLEDOutput(device['host']); self.wled_workers[key]=worker; worker.start()
+                worker=WLEDOutput(device['host'],expected_mac=device.get('mac')); self.wled_workers[key]=worker; worker.start()
 
     def wled_editor(self,ident=None):
         if not self.require_dev(): return
@@ -563,17 +641,52 @@ class App(ctk.CTk):
         p=self.page('Rediger WLED-armatur' if device else 'Legg til WLED-armatur')
         name=self.entry(p,'Navn',device.get('name',''))
         host=self.entry(p,'IP-adresse eller vertsnavn',device.get('host',''))
-        ctk.CTkLabel(p,text='Eksempel: 192.168.1.100 eller tak.local. Én oppføring per ESP32. Segmenter hentes fra WLED.',wraplength=620,justify='left').pack(anchor='w',padx=8,pady=6)
+        mac=self.entry(p,'Forventet MAC-adresse',format_mac(device['mac']) if device.get('mac') else '')
+        ctk.CTkLabel(p,text='MAC identifiserer den fysiske ESP32-en. Behold MAC når IP-adressen endres. Uten bekreftet MAC sendes ingen lyskommandoer.',wraplength=620,justify='left').pack(anchor='w',padx=8,pady=6)
+        if device:
+            key=wled_key(device); worker=self.wled_workers[key]
+            ident_box=ctk.CTkFrame(p,fg_color='#20334B'); ident_box.pack(fill='x',padx=8,pady=8)
+            ctk.CTkLabel(ident_box,text='Enhet funnet på lagret adresse',font=('Arial',16,'bold')).pack(anchor='w',padx=10,pady=(8,2))
+            detected=ctk.CTkLabel(ident_box,text='',wraplength=600,justify='left'); detected.pack(anchor='w',padx=10,pady=4)
+            def use_detected():
+                try:
+                    if normalize_host(host.get())!=device['host']:
+                        raise ValueError('Lagre den nye IP-adressen først, eller skriv inn kjent MAC manuelt.')
+                    info=worker.status(); observed=info.get('observed_mac')
+                    if not observed: raise ValueError('Ingen MAC funnet på den lagrede adressen ennå.')
+                    mac.delete(0,'end'); mac.insert(0,format_mac(observed))
+                except Exception as e: self.error(e)
+            use_button=self.btn(ident_box,'Bruk funnet MAC',use_detected,fg_color='#344e6c')
+            cache=[None]
+            def update():
+                info=worker.status(); seen=info.get('observed_mac')
+                msg=info['message']
+                if seen:
+                    msg+='\n'+(info.get('device_name') or 'WLED')+' · '+format_mac(seen)
+                value=(msg,self.wled_status_color(info),bool(seen))
+                if value!=cache[0]:
+                    detected.configure(text=value[0],text_color=value[1]); use_button.configure(state='normal' if value[2] else 'disabled'); cache[0]=value
+            self.wled_card_updates.append(update); update()
+        else:
+            ctk.CTkLabel(p,text='Du kan lagre uten MAC og bekrefte enheten etter at den er funnet. Kontroller at det er riktig ESP32 før du godkjenner den.',wraplength=620,justify='left').pack(anchor='w',padx=8,pady=6)
         def save():
             try:
                 n=name.get().strip()
                 if not n: raise ValueError('Oppgi navn')
-                addr=normalize_host(host.get())
+                addr=normalize_host(host.get()); expected=normalize_mac(mac.get()) if mac.get().strip() else None
+                previous=device.get('mac')
+                if expected!=previous:
+                    if previous:
+                        question='Å endre eller fjerne MAC innebærer at dette armaturet kan knyttes til en annen fysisk enhet. Eksisterende scener og presets beholder armatur-ID-en. Fortsette?'
+                    else:
+                        question=f'Bekreft at {format_mac(expected)} tilhører riktig ESP32 ({n}). Sammenlign med MAC-adressen i WLED eller ruteren før du godkjenner.'
+                    if not messagebox.askyesno('Bekreft fysisk WLED-enhet',question,parent=self): return
                 d=copy.deepcopy(self.data); devices=d.setdefault('wled_devices',[])
                 new=dict(id=ident or uuid.uuid4().hex,name=n,host=addr)
+                if expected: new['mac']=expected
                 if device: devices[devices.index(device)]=new
                 else: devices.append(new)
-                self.stop_sequence_takeover(); self.stop_playback(restore=True)
+                self.stop_sequence_takeover(); self.stop_playback(restore=True); self.release_flashes()
                 self.save(d,reset=False); self.fixtures()
             except Exception as e: self.error(e)
         self.btn(p,'Lagre WLED-armatur',save,fg_color='#28734e')
@@ -582,7 +695,7 @@ class App(ctk.CTk):
                 if not messagebox.askyesno('Slett WLED-armatur','Fjerne armaturet fra ELC+? WLED-enheten beholder sitt siste lysoppsett.',parent=self): return
                 d=copy.deepcopy(self.data); d['wled_devices']=[x for x in d['wled_devices'] if x['id']!=ident]
                 try:
-                    self.stop_sequence_takeover(); self.stop_playback(restore=True)
+                    self.stop_sequence_takeover(); self.stop_playback(restore=True); self.release_flashes()
                     self.save(d,reset=False); self.fixtures()
                 except Exception as e: self.error(e)
             self.btn(p,'Slett WLED-armatur',delete,fg_color='#a83232')
@@ -595,7 +708,7 @@ class App(ctk.CTk):
         for key,worker in self.wled_workers.items():
             if refresh:
                 info=worker.status(); actual=info.get('state')
-                if actual is not None:
+                if actual is not None and info.get('identity')=='verified':
                     if key not in self.states:
                         self.states[key]=actual
                     elif 'seg' not in self.states[key]:
@@ -619,6 +732,8 @@ class App(ctk.CTk):
         return state
 
     def wled_change(self,key,change):
+        device=next((d for d in self.data.get('wled_devices',[]) if wled_key(d)==key),None)
+        if device is None or self.wled_blocked(device,self.wled_workers[key].status()): return
         if key not in self.states or 'seg' not in self.states[key]: return
         self.stop_playback()
         change(self.states[key])
@@ -632,10 +747,16 @@ class App(ctk.CTk):
         selected=[None]; signature=[None]; status_cache=[None]
         def render():
             for widget in body.winfo_children(): widget.destroy()
-            state=self.states.get(key)
+            state=self.states.get(key); info=worker.status()
+            if self.wled_blocked(device,info):
+                ctk.CTkLabel(body,text='Styring blokkert',text_color='#ff7777',font=('Arial',15,'bold')).pack(padx=8,pady=(5,2))
+                reason='MAC må bekreftes under Armaturer i Dev-mode.' if not device.get('mac') else 'Kontroller IP og MAC under Armaturer.'
+                ctk.CTkLabel(body,text=reason,wraplength=230,justify='left').pack(padx=8,pady=(0,7))
+                if info.get('identity')=='mismatch':
+                    ctk.CTkLabel(body,text='Funnet: '+format_mac(info.get('observed_mac')),wraplength=230,text_color='#ff7777').pack(padx=8,pady=(0,6))
+                return
             if state is None or 'seg' not in state:
                 ctk.CTkLabel(body,text='Venter på lysoppsett fra WLED',wraplength=240).pack(padx=8,pady=8); return
-            info=worker.status()
             def change(attr,val):
                 self.wled_change(key,lambda st:st.__setitem__(attr,val))
             def power():
@@ -688,10 +809,10 @@ class App(ctk.CTk):
             selector(extra,'Fargepalett','pal',info['palettes'])
             color_button(extra,1,'Farge 2'); color_button(extra,2,'Farge 3')
         def update():
-            info=worker.status(); value=(info['message'],info['online'])
+            info=worker.status(); value=(info['message'],self.wled_status_color(info))
             if value!=status_cache[0]:
-                status.configure(text=value[0],text_color='#80d6a3' if value[1] else '#ffbd65'); status_cache[0]=value
-            st=self.states.get(key); sig=(None if st is None else tuple(x['id'] for x in st.get('seg',[])),tuple(info['effects']),tuple(info['palettes']),tuple(sorted(info.get('segment_names',{}).items())))
+                status.configure(text=value[0],text_color=value[1]); status_cache[0]=value
+            st=self.states.get(key); sig=(self.wled_blocked(device,info),info.get('identity'),info.get('observed_mac'),None if st is None or 'seg' not in st else tuple(x['id'] for x in st['seg']),tuple(info['effects']),tuple(info['palettes']),tuple(sorted(info.get('segment_names',{}).items())))
             if sig!=signature[0]:
                 signature[0]=sig; render()
         self.wled_card_updates.append(update); update()
@@ -1102,21 +1223,141 @@ class App(ctk.CTk):
         if effect_compatible(current,model,kind) and current not in opts.values(): opts['Lagret: '+current['name']]=current
         return opts
 
+    def effect_channel_allowed(self,c,kind):
+        return category(c)==kind and c['role'] not in ('Pan Fine','Tilt Fine','Ubrukt') and not (kind=='Lys' and c['role'] in ('Pan','Tilt'))
+
     def effects_page(self,kind):
         if not self.require_dev(): return
         p=self.page('Bevegelseseffekter' if kind=='Bevegelse' else 'Lyseffekter')
-        for name in self.data['models']:
-            self.btn(p,'+ Ny effekt – '+name,lambda name=name:self.effect_editor(kind,name))
+        if not hasattr(self,'effect_library_query'): self.effect_library_query={}
+        search=ctk.CTkEntry(p,placeholder_text='Søk etter effekt, modell eller kanal ...',height=38)
+        search.pack(fill='x',padx=8,pady=(0,8))
+        previous=self.effect_library_query.get(kind,'')
+        if previous: search.insert(0,previous)
+        area=ctk.CTkFrame(p,fg_color='transparent'); area.pack(fill='x',padx=4)
+        models=self.data['models']
+        library={}
         for ident,e in self.data.get('effects',{}).items():
-            if e['kind']!=kind: continue
-            self.btn(p,e['name'],lambda ident=ident,e=e:self.effect_editor(kind,e['model_name'],ident))
+            if e.get('kind')!=kind: continue
+            library.setdefault(e.get('model_name') or 'Ukjent modell',[]).append((ident,e))
+        wave_labels={'Kurve':'Egendefinert kurve','Trinn':'Egendefinerte trinn'}
+
+        def details(e,model):
+            compatible=model is not None and effect_compatible(e,model,kind)
+            # Don't label old tracks with new channel names if the model has changed.
+            channels=model if compatible else e.get('model',[])
+            tracks=e.get('tracks',{})
+            names=[]; waves=[]
+            for j,track in tracks.items():
+                try:
+                    index=int(j)
+                    if not 0<=index<len(channels): raise IndexError()
+                    names.append(f'{index+1}: {channel_name(channels[index])}')
+                except (ValueError,TypeError,IndexError,KeyError,AttributeError):
+                    names.append('Kanal '+str(j))
+                wave=track.get('wave','Ukjent') if isinstance(track,dict) else 'Ukjent'
+                name=wave_labels.get(wave,wave)
+                if name not in waves: waves.append(name)
+            return compatible,names,waves
+
+        def render(event=None):
+            # Rebuild only the effect list, leaving focus and the search text untouched.
+            for child in area.winfo_children(): child.destroy()
+            query=search.get().strip().casefold()
+            self.effect_library_query[kind]=search.get()
+            shown=0
+            for model_name in sorted(set(models)|set(library), key=str.casefold):
+                model=models.get(model_name)
+                can_create=model is not None and any(self.effect_channel_allowed(c,kind) for c in model)
+                all_effects=sorted(library.get(model_name,[]),key=lambda pair:pair[1].get('name','').casefold())
+                if not can_create and not all_effects: continue
+                model_match=not query or query in model_name.casefold()
+                effects=[]
+                for ident,e in all_effects:
+                    compatible,names,waves=details(e,model)
+                    if model_match or query in ' '.join([e.get('name',''),*names,*waves]).casefold():
+                        effects.append((ident,e,compatible,names,waves))
+                if not model_match and not effects: continue
+                shown+=1
+                shell=ctk.CTkFrame(area,fg_color='#293f59',corner_radius=10)
+                shell.pack(fill='x',padx=4,pady=6)
+                header=ctk.CTkFrame(shell,fg_color='transparent'); header.pack(fill='x',padx=8,pady=8)
+                key=('effect-library',kind,model_name)
+                if not hasattr(self,'seen_sections'): self.seen_sections=set()
+                if key not in self.seen_sections:
+                    self.seen_sections.add(key); self.expanded_sections.add(key)
+                body=ctk.CTkFrame(shell,fg_color='transparent')
+                expanded=[bool(query) or key in self.expanded_sections]
+                populated=[False]
+                count=f'{len(effects)}/{len(all_effects)}' if query and len(effects)!=len(all_effects) else str(len(all_effects))
+                heading=f'{model_name}  ·  {count} '+('effekt' if len(all_effects)==1 else 'effekter')
+                if can_create:
+                    ctk.CTkButton(header,text='+ Ny effekt',height=36,width=110,fg_color='#28734e',
+                                  command=lambda name=model_name:self.effect_editor(kind,name)).pack(side='right',padx=(8,0))
+                toggle=ctk.CTkButton(header,text='',anchor='w',font=('Arial',16,'bold'),height=36,fg_color='#344e6c')
+                toggle.pack(side='left',fill='x',expand=True)
+
+                def populate(body=body,effects=effects,model=model,model_name=model_name,done=populated):
+                    if done[0]: return
+                    done[0]=True
+                    if model is None:
+                        ctk.CTkLabel(body,text='Armaturmodellen mangler. Effektene er beholdt, men kan ikke redigeres før modellen finnes.',
+                                     text_color='#ffbd65',wraplength=490,justify='left').pack(anchor='w',padx=10,pady=4)
+                    if not effects:
+                        ctk.CTkLabel(body,text='Ingen lagrede effekter' if not query else 'Ingen effekter samsvarer med søket',
+                                     text_color='#a9bfd8').pack(anchor='w',padx=10,pady=8)
+                        return
+                    grid=ctk.CTkFrame(body,fg_color='transparent'); grid.pack(fill='x',padx=4,pady=(0,5))
+                    cards=[]
+                    for ident,e,compatible,names,waves in effects:
+                        card=ctk.CTkFrame(grid,fg_color='#20334B',corner_radius=9,border_width=1,border_color='#405675')
+                        cards.append(card)
+                        ctk.CTkLabel(card,text=e.get('name','Uten navn'),font=('Arial',17,'bold'),anchor='w',wraplength=210,justify='left').pack(fill='x',padx=12,pady=(10,3))
+                        ctk.CTkLabel(card,text=f'{len(names)} '+('kanal' if len(names)==1 else 'kanaler'),text_color='#a9bfd8').pack(anchor='w',padx=12)
+                        listed=', '.join(names[:4])
+                        if len(names)>4: listed+=f' +{len(names)-4}'
+                        ctk.CTkLabel(card,text=listed or 'Ingen kanaler',wraplength=210,justify='left',anchor='w').pack(fill='x',padx=12,pady=(2,4))
+                        ctk.CTkLabel(card,text=' · '.join(waves[:3])+ (f' +{len(waves)-3}' if len(waves)>3 else '') if waves else 'Ingen kurveform',
+                                     text_color='#a9bfd8',wraplength=210,justify='left',anchor='w').pack(fill='x',padx=12,pady=(0,6))
+                        if not compatible:
+                            ctk.CTkLabel(card,text='Modellen er endret' if model is not None else 'Modellen mangler',text_color='#ffbd65',wraplength=210).pack(anchor='w',padx=12,pady=(0,4))
+                        ctk.CTkButton(card,text='Rediger',height=34,
+                                      state='normal' if model is not None else 'disabled',
+                                      command=lambda ident=ident,name=model_name:self.effect_editor(kind,name,ident)).pack(side='bottom',fill='x',padx=10,pady=(4,10))
+                    cols_before=[0]
+                    def reflow(event=None):
+                        cols=max(1,min(3,grid.winfo_width()//260))
+                        if cols==cols_before[0]: return
+                        cols_before[0]=cols
+                        for col in range(3): grid.grid_columnconfigure(col,weight=1 if col<cols else 0,uniform='effect' if col<cols else '')
+                        for i,card in enumerate(cards):
+                            card.grid(row=i//cols,column=i%cols,sticky='nsew',padx=4,pady=4)
+                    grid.bind('<Configure>',reflow,add='+'); reflow()
+
+                def refresh(body=body,toggle=toggle,heading=heading,expanded=expanded,populate=populate):
+                    toggle.configure(text=('▼  ' if expanded[0] else '▶  ')+heading)
+                    if expanded[0]:
+                        body.pack(fill='x',padx=8,pady=(0,5)); populate()
+                    else: body.pack_forget()
+                def flip(expanded=expanded,key=key,refresh=refresh):
+                    expanded[0]=not expanded[0]
+                    if not query:
+                        if expanded[0]: self.expanded_sections.add(key)
+                        else: self.expanded_sections.discard(key)
+                    refresh()
+                toggle.configure(command=flip); refresh()
+            if not shown:
+                msg='Ingen treff' if query else ('Ingen armaturmodeller med kanaler for denne effekttypen.' if models else 'Opprett en armaturmodell før du lager effekter.')
+                ctk.CTkLabel(area,text=msg,text_color='#a9bfd8',wraplength=500).pack(anchor='w',padx=10,pady=16)
+        search.bind('<KeyRelease>',render)
+        render()
 
     def effect_editor(self,kind,model_name,ident=None):
         if not self.require_dev(): return
         model=self.data['models'].get(model_name)
         if model is None: return self.error('Armaturmodellen finnes ikke')
         old=self.data.get('effects',{}).get(ident,{})
-        p=self.page('Rediger '+kind.lower()+'seffekt'); name=self.entry(p,'Navn',old.get('name',''))
+        p=self.page('Rediger '+kind.lower()+'seffekt'); self.btn(p,'‹ Tilbake til effekter',lambda:self.effects_page(kind),fg_color='#344e6c'); name=self.entry(p,'Navn',old.get('name',''))
         ctk.CTkLabel(p,text='Pan/Tilt: 0–255 tilsvarer -100 til +100 % av bredde/høyde. Andre kanaler: direkte DMX.\nVelg kanal og kurveform. Grafen viser én periode.').pack(anchor='w',padx=8)
         testbar=ctk.CTkFrame(p); testbar.pack(fill='x',padx=8,pady=8)
         ctk.CTkLabel(testbar,text='Live-test på fysisk armatur',font=('Arial',16,'bold')).pack(anchor='w',padx=8)
@@ -1125,7 +1366,7 @@ class App(ctk.CTk):
         status=ctk.CTkLabel(testbar,text='Test av'); status.pack(anchor='w',padx=8)
         rows=[]
         for j,c in enumerate(model):
-            if category(c)!=kind or c['role'] in ('Pan Fine','Tilt Fine','Ubrukt') or (kind=='Lys' and c['role'] in ('Pan','Tilt')): continue
+            if not self.effect_channel_allowed(c,kind): continue
             tr=old.get('tracks',{}).get(str(j),{})
             rows.append(self.effect_track_editor(p,j,c,tr))
         def read_effect():
@@ -1283,8 +1524,8 @@ class App(ctk.CTk):
             saved=saved_target.get('values',{}) if saved_target.get('type')=='wled' else {}
             box=self.fold_section(p,('preset-wled',fid),device['name']+' · WLED',bool(saved))
             state=self.states.get(key)
-            if state is None or 'seg' not in state:
-                ctk.CTkLabel(box,text='Koble til WLED og åpne editoren på nytt for å velge verdier.',wraplength=450,justify='left').pack(anchor='w',padx=8,pady=5)
+            if not device.get('mac') or state is None or 'seg' not in state:
+                ctk.CTkLabel(box,text='Bekreft MAC og koble til WLED. Åpne deretter editoren på nytt for å velge verdier.',wraplength=450,justify='left').pack(anchor='w',padx=8,pady=5)
                 if saved:
                     keep=tk.BooleanVar(value=True)
                     ctk.CTkCheckBox(box,text='Behold tidligere lagrede WLED-verdier',variable=keep).pack(anchor='w',padx=8,pady=5)
@@ -1439,6 +1680,7 @@ class App(ctk.CTk):
             if target.get('type')=='wled':
                 device=devices.get(fid)
                 if device is None: raise ValueError('WLED-armaturet mangler. Rediger preset først.')
+                if not device.get('mac'): raise ValueError(device['name']+': bekreft MAC under Armaturer først.')
                 key=wled_key(device); values=target['values']
                 try: apply_wled_values(states.get(key),values)
                 except (ValueError,KeyError,TypeError) as e:
