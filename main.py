@@ -3,9 +3,10 @@ import tkinter as tk
 from tkinter import messagebox, colorchooser, filedialog
 import json, math, time, random, copy, uuid
 from pathlib import Path
-import os, sys, queue, re
+import os, sys, queue, re, socket
 from dmx_output import DMXOutput
 from api_server import ApiServer, default_config, load_config, validate_config
+from web_server import WebControlServer, default_web_config, load_web_config, validate_web_config
 from wled_output import WLEDOutput, normalize_host, normalize_state, normalize_mac, format_mac
 
 ROOT=Path(__file__).resolve().parent
@@ -15,6 +16,7 @@ if getattr(sys, 'frozen', False):
 DATA=ROOT/'data.json'
 SHOW_SNAPSHOT=ROOT/'show_snapshot.json'
 API_CONFIG=ROOT/'api_config.json'
+WEB_CONFIG=ROOT/'web_config.json'
 ROLES=['Pan','Pan Fine','Tilt','Tilt Fine','Dimmer','Fargehjul','Gobo','Shutter','Strobe','Motorhastighet','Rød','Grønn','Blå','Hvit','Prisme','Fokus','Zoom','Gobo-rotasjon','Egendefinert','Ubrukt']
 PATTERNS=['Statisk','Sirkel','Åttetall','Horisontalt sveip','Vertikalt sveip','Random']
 
@@ -292,6 +294,10 @@ class App(ctk.CTk):
         try: self.api_config=load_config(API_CONFIG)
         except Exception as e:
             self.api_config=default_config(); self.api_error='Ugyldig API-konfigurasjon: '+str(e)
+        self.web_server=None; self.web_error=''; self.web_press_versions={}
+        try: self.web_config=load_web_config(WEB_CONFIG)
+        except Exception as e:
+            self.web_config=default_web_config(); self.web_error='Ugyldig webkonfigurasjon: '+str(e)
         self.wled_workers={}; self.wled_card_updates=[]; self.wled_status_time=0
         self.sync_wled_workers()
         self.takeover_border=ctk.CTkFrame(self,fg_color='transparent',corner_radius=0); self.takeover_border.pack(fill='both',expand=True)
@@ -323,12 +329,16 @@ class App(ctk.CTk):
         if self.api_config["enabled"]:
             try: self.start_api_server()
             except Exception as e: self.api_error=str(e)
+        if self.web_config['enabled']:
+            try: self.start_web_server()
+            except Exception as e: self.web_error=str(e)
         self.after(100,self.channel_ui_tick)
 
     def close_app(self):
         self.stop_effect_test()
         if self.closing: return
         self.closing = True
+        self.stop_web_server(stop_sequences=False)
         self.stop_api_server(stop_sequences=False)
         self.release_flashes()
         self.stop_playback()
@@ -1129,7 +1139,7 @@ class App(ctk.CTk):
             key=str(len(self.flash_keys)+1) if len(self.flash_keys)<9 else None
             button=self.btn(card,b['name'][:16]+f' · F{level}',lambda:None,width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
             args=(b['preset'],button,b.get('color','#344e6c'),level)
-            if b.get('api_enabled') and isinstance(b.get('api_name'),str): self.api_flash_cards[b['api_name'].casefold()]=(button,b.get('color','#344e6c'))
+            if (b.get('api_enabled') or b.get('web_enabled')) and isinstance(b.get('api_name'),str): self.api_flash_cards[b['api_name'].casefold()]=(button,b.get('color','#344e6c'))
             if key:
                 self.flash_keys[key]=args
                 ctk.CTkLabel(card,text=f'Hold {key} · Takeover {level}').pack()
@@ -1144,7 +1154,9 @@ class App(ctk.CTk):
             self.btn(card,b['name'] if len(b['name'])<=22 else b['name'][:21]+'…',lambda b=b:self.activate_preset(b['preset']) if 'preset' in b else self.start_playback(b),width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
         ctk.CTkLabel(card,text=("Preset: "+self.data["presets"].get(b["preset"],{}).get("name","Mangler") if "preset" in b else f"{len(b['steps'])} trinn · "+('Loop' if b.get('loop',False) else 'Én gang')+(' · TAKEOVER-SEKVENS' if b.get('sequence_takeover', b.get('scene_takeover', False)) else '')),wraplength=190).pack()
         if self.dev_mode:
-            if b.get('api_enabled'): ctk.CTkLabel(card,text='API: '+str(b.get('api_name','')),text_color='#a9bfd8',wraplength=190).pack()
+            if b.get('api_enabled') or b.get('web_enabled'):
+                access='API + Web' if b.get('api_enabled') and b.get('web_enabled') else 'Web' if b.get('web_enabled') else 'API'
+                ctk.CTkLabel(card,text=access+': '+str(b.get('api_name','')),text_color='#a9bfd8',wraplength=190).pack()
             self.btn(card,'Rediger',lambda i=i,b=b:self.preset_button_editor(i) if 'preset' in b else self.show_editor(i))
         self.panel_order_controls(card,'show_buttons',i)
     def show_editor(self,index=None):
@@ -1157,7 +1169,7 @@ class App(ctk.CTk):
         p=self.page('Rediger sekvensknapp'); name=self.entry(p,'Knappnavn',b.get('name','')); color=self.entry(p,'Knappfarge (hex)',b.get('color','#344e6c'))
         loop=tk.BooleanVar(value=b.get('loop',False)); ctk.CTkCheckBox(p,text='Gjenta sekvens (loop)',variable=loop).pack(anchor='w',padx=8,pady=8)
         takeover=tk.BooleanVar(value=b.get('sequence_takeover', b.get('scene_takeover', False))); ctk.CTkCheckBox(p,text='Takeover-sekvens – eksklusiv lysutgang',variable=takeover).pack(anchor='w',padx=8,pady=8)
-        api_enabled,api_name=self.api_button_fields(p,b)
+        api_enabled,api_name,web_enabled=self.api_button_fields(p,b)
         area=ctk.CTkFrame(p); area.pack(fill='x'); rows=[]
         def move(item,delta):
             i=rows.index(item); j=i+delta
@@ -1180,7 +1192,7 @@ class App(ctk.CTk):
                 steps=[{options[sc.get()][0]:options[sc.get()][1], 'seconds':float(sec.get().replace(',','.'))} for _,sc,sec in rows]
                 assert all(math.isfinite(x['seconds']) and .1<=x['seconds']<=86400 for x in steps),'Varighet må være 0,1–86400 sekunder'
                 d=copy.deepcopy(self.data); item=dict(name=n,color=col,loop=loop.get(),steps=steps,sequence_takeover=takeover.get())
-                self.set_api_button_fields(item,index,api_enabled,api_name)
+                self.set_api_button_fields(item,index,api_enabled,api_name,web_enabled)
                 if index is None: d['show_buttons'].append(item)
                 else: d['show_buttons'][index]=item
                 self.save(d,reset=False); self.show_page()
@@ -1888,14 +1900,14 @@ class App(ctk.CTk):
         mode=ctk.CTkOptionMenu(p,values=['Trigger','Flash']); mode.set(b.get('mode','Trigger')); mode.pack(fill='x',padx=8)
         ctk.CTkLabel(p,text='Takeover-level (kun Flash)').pack(anchor='w',padx=8)
         level=ctk.CTkOptionMenu(p,values=['0','1','2','3','4']); level.set(str(b.get('takeover',0))); level.pack(fill='x',padx=8)
-        api_enabled,api_name=self.api_button_fields(p,b,flash_only=True)
+        api_enabled,api_name,web_enabled=self.api_button_fields(p,b,flash_only=True)
         def save():
             try:
                 n=name.get().strip(); col=color.get().strip()
                 if not n or len(col)!=7 or not col.startswith('#'): raise ValueError('Oppgi navn og hex-farge')
                 int(col[1:],16)
                 d=copy.deepcopy(self.data); item=dict(name=n,color=col,preset=options[opt.get()],mode=mode.get(),takeover=int(level.get()) if mode.get()=='Flash' else 0)
-                self.set_api_button_fields(item,index,api_enabled,api_name)
+                self.set_api_button_fields(item,index,api_enabled,api_name,web_enabled)
                 if index is None: d['show_buttons'].append(item)
                 else: d['show_buttons'][index]=item
                 self.save(d,reset=False); self.scenes_page()
@@ -2297,30 +2309,35 @@ class App(ctk.CTk):
 
     def api_button_fields(self,p,b,flash_only=False):
         box=ctk.CTkFrame(p,fg_color='#20334B'); box.pack(fill='x',padx=8,pady=8)
-        ctk.CTkLabel(box,text='Ekstern styring (API)',font=('Arial',16,'bold')).pack(anchor='w',padx=8,pady=(8,2))
+        ctk.CTkLabel(box,text='Ekstern styring',font=('Arial',16,'bold')).pack(anchor='w',padx=8,pady=(8,2))
         enabled=tk.BooleanVar(value=b.get('api_enabled',False))
-        ctk.CTkCheckBox(box,text='Tillat ekstern aktivering'+(' (kun Flash)' if flash_only else ''),variable=enabled).pack(anchor='w',padx=8,pady=4)
-        name=self.entry(box,'API-navn (bokstaver, tall, _ og -)',b.get('api_name',''))
-        return enabled,name
+        web=tk.BooleanVar(value=b.get('web_enabled',False))
+        ctk.CTkCheckBox(box,text='Tillat ekstern aktivering via TCP/API'+(' (kun Flash)' if flash_only else ''),variable=enabled).pack(anchor='w',padx=8,pady=4)
+        ctk.CTkCheckBox(box,text='Vis og tillat i webklient'+(' (kun Flash)' if flash_only else ''),variable=web).pack(anchor='w',padx=8,pady=4)
+        name=self.entry(box,'API-/webnavn (bokstaver, tall, _ og -)',b.get('api_name',''))
+        return enabled,name,web
 
-    def set_api_button_fields(self,item,index,enabled,name):
-        allow=bool(enabled.get()) and ('preset' not in item or item.get('mode')=='Flash')
+    def set_api_button_fields(self,item,index,enabled,name,web=None):
+        supported='preset' not in item or item.get('mode')=='Flash'
+        allow=bool(enabled.get()) and supported
+        allow_web=bool(web.get()) and supported if web is not None else False
         alias=name.get().strip()
-        if allow:
+        if allow or allow_web:
             if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',alias):
-                raise ValueError('Oppgi et API-navn med 1–64 bokstaver, tall, _ eller -')
-            if any(i!=index and b.get('api_enabled') and str(b.get('api_name','')).casefold()==alias.casefold() for i,b in enumerate(self.data['show_buttons'])):
-                raise ValueError('API-navnet brukes allerede av en annen knapp')
-        item.update(api_enabled=allow,api_name=alias)
+                raise ValueError('Oppgi et API-/webnavn med 1–64 bokstaver, tall, _ eller -')
+            if any(i!=index and (b.get('api_enabled') or b.get('web_enabled')) and str(b.get('api_name','')).casefold()==alias.casefold() for i,b in enumerate(self.data['show_buttons'])):
+                raise ValueError('API-/webnavnet brukes allerede av en annen knapp')
+        item.update(api_enabled=allow,web_enabled=allow_web,api_name=alias)
 
-    def api_button(self,name,kind=None):
+    def api_button(self,name,kind=None,web=False):
         if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',name):
-            raise ValueError('Oppgi knappens API-navn')
-        matches=[b for b in self.data['show_buttons'] if b.get('api_enabled') is True and isinstance(b.get('api_name'),str) and b['api_name'].casefold()==name.casefold()]
-        if len(matches)!=1: raise ValueError('Ukjent, deaktivert eller duplisert API-navn')
+            raise ValueError('Oppgi knappens API-/webnavn')
+        scope='web_enabled' if web else 'api_enabled'
+        matches=[b for b in self.data['show_buttons'] if (b.get('api_enabled') is True or b.get('web_enabled') is True) and isinstance(b.get('api_name'),str) and b['api_name'].casefold()==name.casefold()]
+        if len(matches)!=1 or matches[0].get(scope) is not True: raise ValueError('Ukjent, deaktivert eller duplisert knapp')
         b=matches[0]
         actual='flash' if 'preset' in b and b.get('mode')=='Flash' else 'sequence' if 'preset' not in b and b.get('steps') else None
-        if actual is None or (kind is not None and actual!=kind): raise ValueError('API-navnet har feil knappetype')
+        if actual is None or (kind is not None and actual!=kind): raise ValueError('API-/webnavnet har feil knappetype')
         return b,actual
 
     def start_api_server(self):
@@ -2333,10 +2350,10 @@ class App(ctk.CTk):
         server=self.api_server; self.api_server=None
         if server is not None: server.stop()
         for source in list(self.preset_flash):
-            if source.startswith('api:'): self.release_preset_flash(source)
+            if source.startswith('api:') and not self.preset_flash[source].get('api_web'): self.release_preset_flash(source)
         if stop_sequences:
-            if self.playback and self.playback.get('api_run_id'): self.stop_playback(restore=True)
-            if self.sequence_takeover and self.sequence_takeover.get('api_run_id'): self.stop_sequence_takeover()
+            if self.playback and self.playback.get('api_run_id') and not self.playback.get('api_web'): self.stop_playback(restore=True)
+            if self.sequence_takeover and self.sequence_takeover.get('api_run_id') and not self.sequence_takeover.get('api_web'): self.stop_sequence_takeover()
         self.api_status_cache=None
 
     def api_settings(self,p):
@@ -2375,9 +2392,75 @@ class App(ctk.CTk):
         self.btn(box,'Lagre API-innstillinger',apply,fg_color='#28734e')
         ctk.CTkLabel(box,text='Kun API-merkede sekvens- og Flash-knapper kan brukes eksternt. API-serveren kjører også i brukermodus.',wraplength=550,justify='left').pack(anchor='w',padx=8,pady=8)
 
+    def start_web_server(self):
+        if self.web_server is not None: return
+        server=WebControlServer(self.web_config)
+        server.start()
+        self.web_server=server; self.web_error=''; self.api_status_cache=None
+
+    def stop_web_server(self,stop_sequences=True):
+        server=self.web_server; self.web_server=None
+        if server is not None: server.stop()
+        for source,flash in list(self.preset_flash.items()):
+            if flash.get('api_web'): self.release_preset_flash(source)
+        self.web_press_versions.clear()
+        if stop_sequences:
+            if self.playback and self.playback.get('api_web'): self.stop_playback(restore=True)
+            if self.sequence_takeover and self.sequence_takeover.get('api_web'): self.stop_sequence_takeover()
+        self.api_status_cache=None
+
+    def web_status_text(self):
+        if self.web_server is not None: return f"Web: port {self.web_config['port']}"
+        return 'Web av' if not self.web_error else 'Web-feil: '+self.web_error
+
+    def web_urls(self,config):
+        host=config['host']; port=config['port']
+        if host!='0.0.0.0': return [f'http://{host}:{port}']
+        try:
+            ips=sorted({r[4][0] for r in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET) if not r[4][0].startswith('127.')})
+        except OSError: ips=[]
+        return [f'http://{ip}:{port}' for ip in ips] or [f'http://PC-ENS-IP:{port}']
+
+    def web_settings(self,p):
+        box=ctk.CTkFrame(p,fg_color='#20334B'); box.pack(fill='x',padx=8,pady=12)
+        ctk.CTkLabel(box,text='Webklient (mobil)',font=('Arial',20,'bold')).pack(anchor='w',padx=8,pady=8)
+        status=ctk.CTkLabel(box,text=self.web_status_text()+'\n'+'\n'.join(self.web_urls(self.web_config)),wraplength=550,justify='left')
+        status.pack(anchor='w',padx=8)
+        enabled=tk.BooleanVar(value=self.web_config['enabled'])
+        ctk.CTkCheckBox(box,text='Aktiver webklient',variable=enabled).pack(anchor='w',padx=8,pady=6)
+        host=self.entry(box,'Lytteadresse (0.0.0.0 = lokalt nettverk)',self.web_config['host'])
+        port=self.entry(box,'Webport',self.web_config['port'])
+        code=self.entry(box,'Webkode (skrives inn på telefonen)',self.web_config['code'])
+        def copy_code():
+            self.clipboard_clear(); self.clipboard_append(code.get())
+        self.btn(box,'Kopier webkode',copy_code)
+        def apply():
+            if not self.require_dev(): return
+            try:
+                config=validate_web_config(dict(enabled=bool(enabled.get()),host=host.get().strip(),port=int(port.get()),code=code.get().strip()))
+                if config['enabled'] and config['host']!='127.0.0.1' and not messagebox.askyesno('Tillat webstyring','Webklienten bruker ukryptert HTTP. Bruk den kun på et betrodd lokalnett og ikke åpne porten mot internett. Fortsette?',parent=self): return
+                old=self.web_config
+                self.stop_web_server(); self.web_config=config
+                try:
+                    if config['enabled']: self.start_web_server()
+                    write_project_json(WEB_CONFIG,config)
+                except Exception:
+                    self.stop_web_server(); self.web_config=old
+                    if old['enabled']:
+                        try: self.start_web_server()
+                        except Exception as e: self.web_error=str(e)
+                    raise
+                self.web_error=''
+                self.settings()
+            except Exception as e:
+                self.error(e)
+                if status.winfo_exists(): status.configure(text=self.web_status_text())
+        self.btn(box,'Lagre webinnstillinger',apply,fg_color='#28734e')
+        ctk.CTkLabel(box,text='Telefonen viser bare knapper med «Vis og tillat i webklient». TCP-API-et trenger ikke være aktivt.',wraplength=550,justify='left').pack(anchor='w',padx=8,pady=8)
+
     def api_status_text(self):
         if self.api_server is not None:
-            n=sum(source.startswith('api:') for source in self.preset_flash)
+            n=sum(source.startswith('api:') and not flash.get('api_web') for source,flash in self.preset_flash.items())
             return f"API: {self.api_config['host']}:{self.api_config['port']}"+(f" · {n} Flash aktiv" if n else '')
         return 'API av' if not self.api_error else 'API-feil: '+self.api_error
 
@@ -2409,36 +2492,51 @@ class App(ctk.CTk):
                 self.add_wled_scene_states(scene,prepared,self.states)
                 if not self.data['fixtures'] and not prepared: raise ValueError('Scenen mangler kompatible armaturer')
 
-    def api_command(self,session,request):
+    def api_command(self,session,request,web=False):
         action=request.get('action')
+        if web and action not in ('get_buttons','start_sequence','stop_sequence','flash_on','flash_off'):
+            raise ValueError('Kommando er ikke tilgjengelig på web')
         if action=='get_buttons':
             buttons=[]
             for b in self.data['show_buttons']:
-                if not b.get('api_enabled'): continue
-                try: item,kind=self.api_button(b.get('api_name'))
+                if not b.get('web_enabled' if web else 'api_enabled'): continue
+                try: item,kind=self.api_button(b.get('api_name'),web=web)
                 except ValueError: continue
                 if item is not b: continue
                 buttons.append(dict(name=b['api_name'],label=b['name'],type=kind,
                                     **({'takeover':b.get('takeover',0)} if kind=='flash' else {'takeover':b.get('sequence_takeover',b.get('scene_takeover',False)),'loop':b.get('loop',False)})))
+            if web:
+                for button in buttons:
+                    definition,_=self.api_button(button['name'],web=True)
+                    button['color']=definition.get('color','#28669a')
+                    if button['type']=='sequence':
+                        running=next((p for p in (self.playback,self.sequence_takeover) if p and str(p.get('api_name','')).casefold()==button['name'].casefold()),None)
+                        button['running']=running is not None
+                        button['run_id']=running.get('api_run_id') if running and running.get('api_web') else None
+                return dict(success=True,buttons=buttons,takeover=self.sequence_takeover is not None)
             return dict(success=True,buttons=buttons)
         if action=='get_status': return self.api_status()
         if action=='start_sequence':
-            b,_=self.api_button(request.get('name'),'sequence')
+            b,_=self.api_button(request.get('name'),'sequence',web=web)
             self.api_validate_sequence(b)
             if not self.start_playback(b,raise_errors=True): raise ValueError(getattr(self,'playback_text','Sekvensen kunne ikke startes'))
             takeover=b.get('sequence_takeover',b.get('scene_takeover',False))
             current=self.sequence_takeover if takeover else self.playback
             run_id=uuid.uuid4().hex
-            current.update(api_run_id=run_id,api_name=b['api_name'])
+            current.update(api_run_id=run_id,api_name=b['api_name'],api_web=web,api_owner=session if web else None)
             return dict(success=True,name=b['api_name'],run_id=run_id,takeover=bool(takeover))
         if action=='stop_sequence':
             # An old API stop request must never stop a locally started sequence.
             name=request.get('name'); run_id=request.get('run_id')
             if name is not None and not isinstance(name,str): raise ValueError('Ugyldig API-navn')
             if run_id is not None and not isinstance(run_id,str): raise ValueError('Ugyldig run_id')
+            if web:
+                self.api_button(name,'sequence',web=True)
+                if not run_id: raise ValueError('Webstopp krever avspillings-ID')
             stopped=[]
             for p,takeover in ((self.playback,False),(self.sequence_takeover,True)):
                 if not p or not p.get('api_run_id'): continue
+                if web and not p.get('api_web'): continue
                 if name is not None and name.casefold()!=p.get('api_name','').casefold(): continue
                 if run_id is not None and run_id!=p['api_run_id']: continue
                 stopped.append(p['api_run_id'])
@@ -2448,12 +2546,22 @@ class App(ctk.CTk):
         if action in ('flash_on','flash_off'):
             name=request.get('name')
             if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',name): raise ValueError('Oppgi Flash-knappens API-navn')
-            source='api:'+session+':'+name.casefold()
+            source='api:'+('web:' if web else 'tcp:')+session+':'+name.casefold()
+            if web:
+                if action=='flash_on' or source not in self.web_press_versions: self.api_button(name,'flash',web=True)
+                press=request.get('press')
+                if type(press) is not int or not 1<=press<=2**31-1: raise ValueError('Ugyldig Flash-trykk')
+                old=self.web_press_versions.get(source)
+                if old and (press<old[0] or (press==old[0] and old[1] and action=='flash_on')):
+                    return dict(success=True,released=False,output_active=False) if action=='flash_off' else dict(success=False,error='Flash-trykket er allerede frigitt')
+                if not old and len(self.web_press_versions)>=2048: raise ValueError('For mange Flash-trykk')
+                if old and press>old[0]: self.release_preset_flash(source)
+                self.web_press_versions[source]=(press,action=='flash_off',time.monotonic()+120)
             if action=='flash_off':
                 active=source in self.preset_flash; self.release_preset_flash(source)
                 return dict(success=True,released=active)
-            b,_=self.api_button(name,'flash')
-            hold=request.get('hold_seconds',10)
+            b,_=self.api_button(name,'flash',web=web)
+            hold=3 if web else request.get('hold_seconds',10)
             if type(hold) not in (float,int) or not math.isfinite(hold) or not .1<=hold<=60: raise ValueError('hold_seconds må være mellom 0,1 og 60')
             level=int(b.get('takeover',0))
             if not 0<=level<=4: raise ValueError('Ugyldig Takeover-level')
@@ -2463,13 +2571,13 @@ class App(ctk.CTk):
                 self.release_preset_flash(source); current=None
             if current is None:
                 self.start_preset_flash(source,b['preset'],None,b.get('color','#344e6c'),level,raise_errors=True)
-            self.preset_flash[source].update(api_session=session,api_name=b['api_name'],api_deadline=time.monotonic()+hold,api_definition=copy.deepcopy(b),api_preset=copy.deepcopy(preset))
+            self.preset_flash[source].update(api_session=session,api_web=web,api_name=b['api_name'],api_deadline=time.monotonic()+hold,api_definition=copy.deepcopy(b),api_preset=copy.deepcopy(preset))
             return dict(success=True,name=b['api_name'],hold_seconds=hold,output_active=self.sequence_takeover is None)
         raise ValueError('Ukjent API-kommando')
 
     def api_tick(self):
-        server=self.api_server
-        if server is not None:
+        for server,web in ((self.api_server,False),(self.web_server,True)):
+            if server is None: continue
             started=time.monotonic()
             for _ in range(4):
                 if time.monotonic()-started>.008: break
@@ -2478,15 +2586,25 @@ class App(ctk.CTk):
                 if not future.set_running_or_notify_cancel(): continue
                 if not server.connected(session):
                     future.set_result(dict(success=False,error='Forbindelsen er lukket')); continue
-                try: result=self.api_command(session,request)
+                try: result=self.api_command(session,request,web=web)
                 except Exception as e: result=dict(success=False,error=str(e))
                 future.set_result(result)
+        for p,takeover in ((self.playback,False),(self.sequence_takeover,True)):
+            if p and p.get('api_web'):
+                try: self.api_button(p.get('api_name'),'sequence',web=True)
+                except ValueError:
+                    if takeover: self.stop_sequence_takeover()
+                    else: self.stop_playback(restore=True)
         now=time.monotonic()
+        for source,version in list(self.web_press_versions.items()):
+            if now>=version[2]: self.web_press_versions.pop(source,None)
         active_names=set()
         for source,flash in list(self.preset_flash.items()):
             if not source.startswith('api:'): continue
+            web=bool(flash.get('api_web'))
+            server=self.web_server if web else self.api_server
             try:
-                b,_=self.api_button(flash['api_name'],'flash')
+                b,_=self.api_button(flash['api_name'],'flash',web=web)
                 valid=(server is not None and server.connected(flash['api_session']) and now<flash['api_deadline']
                        and b==flash['api_definition'] and self.data['presets'].get(b['preset'])==flash['api_preset'])
             except (ValueError,KeyError,TypeError): valid=False
@@ -2497,7 +2615,7 @@ class App(ctk.CTk):
             local=any(x.get('button') is button for x in self.preset_flash.values())
             wanted='#28734e' if local or (alias in active_names and self.sequence_takeover is None) else color
             if button.cget('fg_color')!=wanted: button.configure(fg_color=wanted)
-        text=self.api_status_text()
+        text=self.api_status_text()+'\n'+self.web_status_text()
         if text!=self.api_status_cache:
             self.api_status_cache=text; self.api_nav_status.configure(text=text)
 
@@ -2505,6 +2623,7 @@ class App(ctk.CTk):
         if not self.require_dev(): return
         p=self.page('Innstillinger'); self.btn(p,'Deaktiver Dev-mode' if self.dev_mode else 'Aktiver Dev-mode',self.toggle_dev);  ctk.CTkLabel(p,text='Utgang: uDMX USB – univers 1 (25 Hz)\nUnivers 2–8: simulering. Se tilkoblingsstatus i sidemenyen.\nKonfigurasjon: '+str(DATA),wraplength=700).pack(pady=20)
         self.api_settings(p)
+        self.web_settings(p)
         self.btn(p,'Eksporter prosjekt',self.export_project,height=42)
         self.btn(p,'Importer prosjekt',self.import_project,height=42)
         ctk.CTkLabel(p,text='Import erstatter prosjektet. Eksport inkluderer lagrede oppsett, ikke aktive effekter.',wraplength=650).pack(pady=12)
