@@ -3,8 +3,9 @@ import tkinter as tk
 from tkinter import messagebox, colorchooser, filedialog
 import json, math, time, random, copy, uuid
 from pathlib import Path
-import os, sys
+import os, sys, queue, re
 from dmx_output import DMXOutput
+from api_server import ApiServer, default_config, load_config, validate_config
 from wled_output import WLEDOutput, normalize_host, normalize_state, normalize_mac, format_mac
 
 ROOT=Path(__file__).resolve().parent
@@ -13,6 +14,7 @@ if getattr(sys, 'frozen', False):
     ROOT.mkdir(parents=True, exist_ok=True)
 DATA=ROOT/'data.json'
 SHOW_SNAPSHOT=ROOT/'show_snapshot.json'
+API_CONFIG=ROOT/'api_config.json'
 ROLES=['Pan','Pan Fine','Tilt','Tilt Fine','Dimmer','Fargehjul','Gobo','Shutter','Strobe','Motorhastighet','Rød','Grønn','Blå','Hvit','Prisme','Fokus','Zoom','Gobo-rotasjon','Egendefinert','Ubrukt']
 PATTERNS=['Statisk','Sirkel','Åttetall','Horisontalt sveip','Vertikalt sveip','Random']
 
@@ -61,7 +63,7 @@ WAVES=['Sinus','Trekant','Firkant','Sagtenn','Random','Konstant','Kurve','Trinn'
 def category(c):
     return c.get('effect_category','Bevegelse' if c['role'] in ('Pan','Pan Fine','Tilt','Tilt Fine','Motorhastighet') else 'Ingen' if c['role'] in ('Ubrukt','Egendefinert') else 'Lys')
 def effect_compatible(e,model,kind):
-    if not isinstance(e,dict) or e.get('kind')!=kind or e.get('model')!=electrical_model(model): return False
+    if not isinstance(e,dict) or e.get('model_review_required') or e.get('kind')!=kind or e.get('model')!=electrical_model(model): return False
     try:
         return all(0<=int(j)<len(model) and category(model[int(j)])==kind and (kind=='Bevegelse' or model[int(j)]['role'] not in ('Pan','Tilt')) and model[int(j)]['role'] not in ('Pan Fine','Tilt Fine','Ubrukt') for j in e['tracks'])
     except (KeyError,TypeError,ValueError): return False
@@ -195,52 +197,87 @@ def read_project(path):
         raise ValueError('Ugyldig lagret lysoppsett')
     return d,snapshot
 
+def scene_model_compatible(entry,model):
+    return (isinstance(entry,dict) and not entry.get('model_review_required')
+            and isinstance(entry.get('model'),list)
+            and electrical_model(entry['model'])==electrical_model(model)
+            and all(not entry.get('state',{}).get(key) or effect_compatible(entry['state'][key],model,kind)
+                    for kind,key in EFFECT_KEYS.items()))
+
+def preset_model_compatible(target,model):
+    return (isinstance(target,dict) and not target.get('model_review_required')
+            and target.get('model')==electrical_model(model)
+            and all(not target.get('param',{}).get(key) or effect_compatible(target['param'][key],model,kind)
+                    for kind,key in EFFECT_KEYS.items()))
+
 def remap_model_channels(data,old_name,new_name,old_model,new_model,order,snapshot=None):
-    """Move stored channel references by row identity, not by role or label."""
-    remap={old_index:new_index for new_index,old_index in enumerate(order)}
+    """Migrate references by original row identity, never by matching labels."""
+    remap={old_index:new_index for new_index,old_index in enumerate(order) if old_index is not None}
+    full_permutation=(len(order)==len(old_model) and set(remap)==set(range(len(old_model))))
     old_sig=electrical_model(old_model)
-    new_sig=electrical_model(new_model)
+    # For a combined reorder/electrical edit, retain the old electrical
+    # definition in the new order. The normal compatibility checks then
+    # reject outdated definitions, instead of certifying old values as safe.
+    moved_model=[copy.deepcopy(old_model[j]) for j in order] if full_permutation else None
+    moved_sig=electrical_model(moved_model) if full_permutation else None
+    if full_permutation and moved_sig==electrical_model(new_model):
+        moved_model=copy.deepcopy(new_model)
     affected={f['id'] for f in data['fixtures'] if f['model']==old_name}
 
     def channel_key(key):
         prefix,sep,suffix=str(key).partition(':')
         if not prefix.isdigit(): return key
         j=int(prefix)
-        if j not in remap: return key
+        if j not in remap: return None
         if isinstance(key,int): return remap[j]
         return str(remap[j])+sep+suffix
 
     def remap_dict(values):
-        return {channel_key(k):v for k,v in values.items()}
+        return {new_key:v for k,v in values.items() if (new_key:=channel_key(k)) is not None}
+
+    def remap_list(values):
+        return [new_key for k in values if (new_key:=channel_key(k)) is not None]
 
     def migrate_effect(effect):
-        if isinstance(effect,dict) and effect.get('model')==old_sig:
-            effect['model']=copy.deepcopy(new_sig)
-            effect['tracks']=remap_dict(effect.get('tracks',{}))
-            if effect.get('model_name')==old_name: effect['model_name']=new_name
+        if not isinstance(effect,dict): return
+        if effect.get('model_name')==old_name: effect['model_name']=new_name
+        if effect.get('model_review_required'): return
+        if not full_permutation or effect.get('model')!=old_sig:
+            effect['model_review_required']=True
+            return
+        effect['model']=copy.deepcopy(moved_sig)
+        effect['tracks']=remap_dict(effect.get('tracks',{}))
 
     def migrate_params(params):
         for key in EFFECT_KEYS.values(): migrate_effect(params.get(key))
 
     def migrate_scene(scene):
         for fid,entry in scene.items():
-            if fid not in affected or electrical_model(entry['model'])!=old_sig: continue
-            entry['model']=copy.deepcopy(new_model)
+            if fid not in affected or entry.get('type')=='wled' or entry.get('model_review_required'): continue
+            if not full_permutation or not scene_model_compatible(entry,old_model):
+                # Keep the original saved data for reference; never reinterpret
+                # a removed/replaced channel as a different physical channel.
+                entry['model_review_required']=True
+                continue
+            entry['model']=copy.deepcopy(moved_model)
             state=entry['state']
             for key in ('values','raw'):
                 if key in state: state[key]=remap_dict(state[key])
-            if 'partial' in state: state['partial']=[channel_key(k) for k in state['partial']]
+            if 'partial' in state: state['partial']=remap_list(state['partial'])
             migrate_params(state)
 
     for f in data['fixtures']:
         if f['id'] not in affected: continue
         if 'visibility' in f: f['visibility']=remap_dict(f['visibility'])
-        if 'display_order' in f: f['display_order']=[channel_key(k) for k in f['display_order']]
+        if 'display_order' in f: f['display_order']=remap_list(f['display_order'])
     for scene in data.get('scenes',{}).values(): migrate_scene(scene)
     for preset in data.get('presets',{}).values():
         for fid,target in preset['targets'].items():
-            if fid not in affected or target['model']!=old_sig: continue
-            target['model']=copy.deepcopy(new_sig)
+            if fid not in affected or target.get('type')=='wled' or target.get('model_review_required'): continue
+            if not full_permutation or not preset_model_compatible(target,old_model):
+                target['model_review_required']=True
+                continue
+            target['model']=copy.deepcopy(moved_sig)
             target['channel']=remap_dict(target['channel'])
             migrate_params(target['param'])
     for effect in data.get('effects',{}).values():
@@ -251,6 +288,10 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__(); self.title('Elektra Light Controller'); self.geometry('1200x800'); self.minsize(850,600)
         self.sequence_takeover=None; self.preset_flash={}; self.flash_keys={}; self.flash_serial=0; self.playback=None; self.play_status=None; self.flashes={}; self.dev_mode=False; self.data=load(); self.expanded_sections=set(); self.states={}; self.frames={u:bytearray(512) for u in range(1,9)}; self.selected=set(); self.monitor=None; self.monitor_window=None; self.external_monitor=None; self.external_universe=None; self.last=time.monotonic()
+        self.api_server=None; self.api_error=''; self.api_status_cache=None; self.api_flash_cards={}
+        try: self.api_config=load_config(API_CONFIG)
+        except Exception as e:
+            self.api_config=default_config(); self.api_error='Ugyldig API-konfigurasjon: '+str(e)
         self.wled_workers={}; self.wled_card_updates=[]; self.wled_status_time=0
         self.sync_wled_workers()
         self.takeover_border=ctk.CTkFrame(self,fg_color='transparent',corner_radius=0); self.takeover_border.pack(fill='both',expand=True)
@@ -260,6 +301,7 @@ class App(ctk.CTk):
         self.nav_items=ctk.CTkScrollableFrame(self.nav,width=210,height=100,fg_color='transparent')
         self.rebuild_nav()
         self.blackout_button=self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232',height=46,font=('Arial',16,'bold')); self.blackout_button.pack_forget(); self.dmx_status=ctk.CTkLabel(self.nav,text='Kobler til uDMX ...',wraplength=185); self.dmx_status.pack(side='bottom',pady=8); self.blackout_button.pack(side='bottom',fill='x',padx=8,pady=4)
+        self.api_nav_status=ctk.CTkLabel(self.nav,text='API av',wraplength=185,text_color='#a9bfd8'); self.api_nav_status.pack(side='bottom',pady=4)
         self.takeover_status=ctk.CTkLabel(self.nav,text='',wraplength=185,fg_color='#a83232',corner_radius=6)
         self.takeover_stop=ctk.CTkButton(self.nav,text='Stopp Takeover-sekvens',command=self.stop_sequence_takeover,fg_color='#826334')
         self.nav_items.pack(fill='both',expand=True,padx=2,pady=4)
@@ -278,12 +320,16 @@ class App(ctk.CTk):
         self.closing = False
         self.protocol('WM_DELETE_WINDOW', self.close_app)
         self.dmx_output.start()
+        if self.api_config["enabled"]:
+            try: self.start_api_server()
+            except Exception as e: self.api_error=str(e)
         self.after(100,self.channel_ui_tick)
 
     def close_app(self):
         self.stop_effect_test()
         if self.closing: return
         self.closing = True
+        self.stop_api_server(stop_sequences=False)
         self.release_flashes()
         self.stop_playback()
         self.dmx_output.stop()
@@ -323,25 +369,37 @@ class App(ctk.CTk):
             card=ctk.CTkFrame(grid,width=210,fg_color='#20334B')
             cards.append(card); reflow(); return card
         return add_card
+    def panel_indices(self,collection,index):
+        if collection!='show_buttons':
+            return list(range(len(self.data[collection])))
+        buttons=self.data['show_buttons']
+        if not 0<=index<len(buttons): return []
+        is_preset='preset' in buttons[index]
+        return [i for i,b in enumerate(buttons) if ('preset' in b)==is_preset]
     def move_panel_item(self, collection, index, delta):
         if not self.require_dev(): return
+        indices=self.panel_indices(collection,index)
+        if index not in indices: return
+        position=indices.index(index)+delta
+        if not 0<=position<len(indices): return
+        target=indices[position]
         d=copy.deepcopy(self.data)
         items=list(d[collection].items()) if collection=='scenes' else d[collection]
-        target=index+delta
-        if not (0<=index<len(items) and 0<=target<len(items)): return
         items[index],items[target]=items[target],items[index]
         if collection=='scenes': d[collection]=dict(items)
         try: self.save(d,reset=False)
         except Exception as e: return self.error(e)
-        if collection=='scenes': self.scenes_page()
+        if collection=='scenes' or (collection=='show_buttons' and 'preset' in d[collection][target]): self.scenes_page()
         else: self.show_page()
     def panel_order_controls(self, card, collection, index):
         if not self.dev_mode: return
+        indices=self.panel_indices(collection,index)
+        if index not in indices: return
+        position=indices.index(index)
         row=ctk.CTkFrame(card,fg_color='transparent'); row.pack(fill='x',padx=8,pady=4)
-        count=len(self.data[collection])
         for text,delta in [('←',-1),('→',1)]:
             ctk.CTkButton(row,text=text,width=45,height=28,
-                state='normal' if 0<=index+delta<count else 'disabled',
+                state='normal' if 0<=position+delta<len(indices) else 'disabled',
                 command=lambda delta=delta:self.move_panel_item(collection,index,delta)).pack(side='left',expand=True,fill='x',padx=2)
     def require_dev(self):
         if self.dev_mode: return True
@@ -355,7 +413,7 @@ class App(ctk.CTk):
         self.stop_effect_test()
         self.current_page=title; self.channel_rows=[]
         self.play_status=None
-        self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur","Legg til WLED-armatur","Rediger WLED-armatur"); self.release_flashes(); self.monitor=None; self.previews={}; self.control_refresh=[]; self.wled_card_updates=[]
+        self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur","Legg til WLED-armatur","Rediger WLED-armatur"); self.release_flashes(include_api=False); self.flash_keys={}; self.api_flash_cards={}; self.monitor=None; self.previews={}; self.control_refresh=[]; self.wled_card_updates=[]
         for w in self.body.winfo_children():
             if w is getattr(self,"channel_cache",None): w.pack_forget()
             else: w.destroy()
@@ -520,14 +578,17 @@ class App(ctk.CTk):
                 d=copy.deepcopy(self.data); snapshot=None
                 old_model=d['models'].get(old,[])
                 order=[item[11] for item in rows]
-                original_order=[j for j in order if j is not None]
                 pure_order=len(order)==len(old_model) and None not in order and set(order)==set(range(len(old_model)))
-                inserted_between=any(j is None and any(k is not None for k in order[i+1:]) for i,j in enumerate(order))
-                reordered=old is not None and (original_order!=sorted(original_order) or inserted_between or (pure_order and order!=list(range(len(old_model)))))
+                reordered=old is not None and order!=list(range(len(old_model)))
                 if reordered:
-                    if not pure_order or any(electrical_model([old_model[j]])!=electrical_model([channels[i]]) or category(old_model[j])!=category(channels[i]) for i,j in enumerate(order)):
-                        raise ValueError('Lagre kanalrekkefølgen separat fra endringer i kanaltype, kanalverdier, effektkategori eller antall kanaler.')
-                    if not messagebox.askyesno('Endre DMX-kanalrekkefølge','Dette endrer DMX-kanalnumrene for alle armaturer av denne modellen. Lagrede kompatible scener, presets og effekter flyttes tilsvarende. Kontroller at den nye rekkefølgen stemmer med armaturens DMX-tabell.\n\nFortsette?',parent=self): return
+                    only_reordered=pure_order and all(electrical_model([old_model[j]])==electrical_model([channels[i]]) and category(old_model[j])==category(channels[i]) for i,j in enumerate(order))
+                    if only_reordered:
+                        prompt='Dette endrer DMX-kanalnumrene for alle armaturer av denne modellen. Lagrede kompatible scener, presets og effekter flyttes tilsvarende.'
+                    elif pure_order:
+                        prompt='Kanalrekkefølgen og kanalinnstillingene lagres samtidig. Lagrede kanalreferanser flyttes, men scener, presets og effekter som ikke lenger er kompatible må gjennomgås og lagres på nytt.'
+                    else:
+                        prompt='Kanaler er lagt til eller fjernet. Eksisterende scener, presets og effekter for modellen beholdes, men må gjennomgås og lagres på nytt før de kan brukes. Armaturenes visningsrekkefølge og synlighet flyttes for kanalene som beholdes.'
+                    if not messagebox.askyesno('Endre DMX-kanaler',prompt+'\n\nKontroller at den nye rekkefølgen stemmer med armaturens DMX-tabell. Fortsette?',parent=self): return
                     if SHOW_SNAPSHOT.exists(): snapshot=json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8'))
                     remap_model_channels(d,old,n,old_model,channels,order,snapshot)
                 d['models'].pop(old,None); d['models'][n]=channels; d.setdefault('model_groups',{}).pop(old,None); d['model_groups'][n]=groups
@@ -940,7 +1001,7 @@ class App(ctk.CTk):
         scene=self.data['scenes'][name]; new={}; skipped=[]
         for i,f in enumerate(self.data['fixtures']):
             entry=scene.get(f['id'])
-            if entry is None or electrical_model(entry['model'])!=electrical_model(self.data['models'][f['model']]):
+            if not scene_model_compatible(entry,self.data['models'][f['model']]):
                 skipped.append(f['name']); continue
             st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}
             # Preserve the visible output of legacy scenes with light gating.
@@ -958,7 +1019,7 @@ class App(ctk.CTk):
         if skipped and not show: return False
         if skipped and not messagebox.askyesno('Endret armaturkonfigurasjon','Disse armaturene nullstilles fordi de ikke finnes i scenen eller modellen er endret:\n'+', '.join(skipped)+'\nFortsette?',parent=self): return
         self.states=new; self.frames={u:bytearray(512) for u in range(1,9)}
-        if show: self.scenes_page(); self.scene_status.configure(text='Sist aktivert: '+name)
+        if show: self.scenes_page(); self.playback_message('Sist aktivert: '+name)
         return True
     def delete_scene(self,name):
         if not self.require_dev(): return
@@ -970,9 +1031,19 @@ class App(ctk.CTk):
         self.scenes_page()
     def scenes_page(self):
         p=self.page('Scener')
-        self.scene_status=ctk.CTkLabel(p,text='Velg en scene for å hente frem lysoppsettet.'); self.scene_status.pack(pady=8)
+        # Fixed toolbar outside the scrolling scene and preset grids.
+        toolbar=ctk.CTkFrame(self.body,fg_color='#20334B'); toolbar.pack(fill='x',padx=10,pady=4,before=p._parent_frame)
+        ctk.CTkButton(toolbar,text='Lagre nåværende oppsett',command=self.save_show_snapshot,fg_color='#28734e',height=42).pack(side='left',expand=True,fill='x',padx=6,pady=8)
+        self.snapshot_restore=ctk.CTkButton(toolbar,text='Gjenopprett oppsett',command=self.restore_show_snapshot,height=42,state='normal' if SHOW_SNAPSHOT.exists() else 'disabled')
+        self.snapshot_restore.pack(side='left',expand=True,fill='x',padx=6,pady=8)
+        try: status='Lagret: '+json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8'))['saved']
+        except Exception: status='Ingen gyldig lagring ennå'
+        self.snapshot_status=ctk.CTkLabel(self.body,text=status); self.snapshot_status.pack(before=p._parent_frame,anchor='w',padx=18)
+        self.scene_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en scene eller presetknapp.')); self.scene_status.pack(pady=8)
+        self.play_status=self.scene_status
         self.btn(p,'Til lysstyring',self.control)
-        if self.dev_mode: self.btn(p,'+ Lagre nåværende lysoppsett',self.save_scene,fg_color='#28734e')
+        ctk.CTkLabel(p,text='Lagrede scener',font=('Arial',20,'bold')).pack(anchor='w',padx=8,pady=(12,4))
+        if self.dev_mode: self.btn(p,'+ Lagre scene fra nåværende lysoppsett',self.save_scene,fg_color='#28734e')
         add_card=self.compact_grid(p)
         for i,(name,scene) in enumerate(self.data['scenes'].items()):
             card=add_card()
@@ -981,7 +1052,14 @@ class App(ctk.CTk):
             if self.dev_mode: self.btn(card,'Oppdater scene',lambda n=name:self.save_scene(n))
             if self.dev_mode: self.btn(card,'Slett scene',lambda n=name:self.delete_scene(n),fg_color='#a83232')
             self.panel_order_controls(card,'scenes',i)
-        if not self.data['scenes']: ctk.CTkLabel(p,text='Ingen lagrede scener ennå.').pack(pady=20)
+        if not self.data['scenes']: ctk.CTkLabel(p,text='Ingen lagrede scener ennå.').pack(anchor='w',padx=8,pady=6)
+        ctk.CTkLabel(p,text='Preset-knapper',font=('Arial',20,'bold')).pack(anchor='w',padx=8,pady=(16,4))
+        if self.dev_mode: self.btn(p,'+ Ny presetknapp',self.preset_button_editor)
+        presets=[(i,b) for i,b in enumerate(self.data['show_buttons']) if 'preset' in b]
+        if presets:
+            add_card=self.compact_grid(p)
+            for i,b in presets: self.panel_button_card(add_card(),i,b)
+        else: ctk.CTkLabel(p,text='Ingen preset-knapper ennå.').pack(anchor='w',padx=8,pady=6)
     def playback_message(self,text):
         self.playback_text=text
         if self.play_status is not None and self.play_status.winfo_exists():
@@ -1016,7 +1094,7 @@ class App(ctk.CTk):
             scene=snapshot['scene']; new={}
             for i,f in enumerate(self.data['fixtures']):
                 entry=scene.get(f['id'])
-                if entry is None or electrical_model(entry['model'])!=electrical_model(self.data['models'][f['model']]):
+                if not scene_model_compatible(entry,self.data['models'][f['model']]):
                     raise ValueError('Armaturkonfigurasjonen er endret. Lagre et nytt oppsett først.')
                 st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}; new[i]=st
             if len(new)!=sum(1 for x in scene.values() if x.get('type')!='wled'):
@@ -1030,49 +1108,45 @@ class App(ctk.CTk):
         self.playback_message('Lagret oppsett gjenopprettet')
 
     def show_page(self):
-        p=self.page('Sekvenser'); self.flash_keys={}
-        # Fixed toolbar outside the scrolling show grid.
-        toolbar=ctk.CTkFrame(self.body,fg_color='#20334B'); toolbar.pack(fill='x',padx=10,pady=4,before=p._parent_frame)
-        ctk.CTkButton(toolbar,text='Lagre nåværende oppsett',command=self.save_show_snapshot,fg_color='#28734e',height=42).pack(side='left',expand=True,fill='x',padx=6,pady=8)
-        self.snapshot_restore=ctk.CTkButton(toolbar,text='Gjenopprett oppsett',command=self.restore_show_snapshot,height=42,state='normal' if SHOW_SNAPSHOT.exists() else 'disabled')
-        self.snapshot_restore.pack(side='left',expand=True,fill='x',padx=6,pady=8)
-        try: status='Lagret: '+json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8'))['saved']
-        except Exception: status='Ingen gyldig lagring ennå'
-        self.snapshot_status=ctk.CTkLabel(self.body,text=status); self.snapshot_status.pack(before=p._parent_frame,anchor='w',padx=18)
-        self.play_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en showknapp')); self.play_status.pack(pady=8)
+        p=self.page('Sekvenser')
+        self.play_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en sekvens')); self.play_status.pack(pady=8)
         self.btn(p,'Stopp sekvens',self.stop_show_sequences,fg_color='#a83232')
-        if self.dev_mode:
-            self.btn(p,'+ Ny sekvens (scene/preset)',self.show_editor)
-            self.btn(p,'+ Ny presetknapp',self.preset_button_editor)
-        add_card=self.compact_grid(p)
-        for i,b in enumerate(self.data['show_buttons']):
-            card=add_card()
-            if 'preset' not in b and not b.get('steps'):
-                self.btn(card,b.get('name','Ukjent knapp'),lambda:self.error('Knappen mangler scene eller preset. Rediger knappen først.'),width=190,height=55)
-                ctk.CTkLabel(card,text='Mangler scene eller preset').pack()
-                if self.dev_mode: self.btn(card,'Rediger',lambda i=i:self.show_editor(i))
-                self.panel_order_controls(card,'show_buttons',i)
-                continue
-            if 'preset' in b and b.get('mode')=='Flash':
-                level=max(0,min(4,int(b.get('takeover',0))))
-                key=str(len(self.flash_keys)+1) if len(self.flash_keys)<9 else None
-                button=self.btn(card,b['name'][:16]+f' · F{level}',lambda:None,width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
-                args=(b['preset'],button,b.get('color','#344e6c'),level)
-                if key:
-                    self.flash_keys[key]=args
-                    ctk.CTkLabel(card,text=f'Hold {key} · Takeover {level}').pack()
-                def press(event,args=args):
-                    self.start_preset_flash('mouse',*args)
-                    return 'break'
-                def bind_press(w):
-                    w.bind('<ButtonPress-1>',press,add='+')
-                    for child in w.winfo_children(): bind_press(child)
-                for child in button.winfo_children(): bind_press(child)
-            else:
-                self.btn(card,b['name'] if len(b['name'])<=22 else b['name'][:21]+'…',lambda b=b:self.activate_preset(b['preset']) if 'preset' in b else self.start_playback(b),width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
-            ctk.CTkLabel(card,text=("Preset: "+self.data["presets"].get(b["preset"],{}).get("name","Mangler") if "preset" in b else f"{len(b['steps'])} trinn · "+('Loop' if b.get('loop',False) else 'Én gang')+(' · TAKEOVER-SEKVENS' if b.get('sequence_takeover', b.get('scene_takeover', False)) else '')),wraplength=190).pack()
-            if self.dev_mode: self.btn(card,'Rediger',lambda i=i,b=b:self.preset_button_editor(i) if 'preset' in b else self.show_editor(i))
+        if self.dev_mode: self.btn(p,'+ Ny sekvens (scene/preset)',self.show_editor)
+        sequences=[(i,b) for i,b in enumerate(self.data['show_buttons']) if 'preset' not in b]
+        if sequences:
+            add_card=self.compact_grid(p)
+            for i,b in sequences: self.panel_button_card(add_card(),i,b)
+        else: ctk.CTkLabel(p,text='Ingen sekvenser ennå.').pack(pady=12)
+    def panel_button_card(self,card,i,b):
+        if 'preset' not in b and not b.get('steps'):
+            self.btn(card,b.get('name','Ukjent knapp'),lambda:self.error('Knappen mangler scene eller preset. Rediger knappen først.'),width=190,height=55)
+            ctk.CTkLabel(card,text='Mangler scene eller preset').pack()
+            if self.dev_mode: self.btn(card,'Rediger',lambda i=i:self.show_editor(i))
             self.panel_order_controls(card,'show_buttons',i)
+            return
+        if 'preset' in b and b.get('mode')=='Flash':
+            level=max(0,min(4,int(b.get('takeover',0))))
+            key=str(len(self.flash_keys)+1) if len(self.flash_keys)<9 else None
+            button=self.btn(card,b['name'][:16]+f' · F{level}',lambda:None,width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
+            args=(b['preset'],button,b.get('color','#344e6c'),level)
+            if b.get('api_enabled') and isinstance(b.get('api_name'),str): self.api_flash_cards[b['api_name'].casefold()]=(button,b.get('color','#344e6c'))
+            if key:
+                self.flash_keys[key]=args
+                ctk.CTkLabel(card,text=f'Hold {key} · Takeover {level}').pack()
+            def press(event,args=args):
+                self.start_preset_flash('mouse',*args)
+                return 'break'
+            def bind_press(w):
+                w.bind('<ButtonPress-1>',press,add='+')
+                for child in w.winfo_children(): bind_press(child)
+            for child in button.winfo_children(): bind_press(child)
+        else:
+            self.btn(card,b['name'] if len(b['name'])<=22 else b['name'][:21]+'…',lambda b=b:self.activate_preset(b['preset']) if 'preset' in b else self.start_playback(b),width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
+        ctk.CTkLabel(card,text=("Preset: "+self.data["presets"].get(b["preset"],{}).get("name","Mangler") if "preset" in b else f"{len(b['steps'])} trinn · "+('Loop' if b.get('loop',False) else 'Én gang')+(' · TAKEOVER-SEKVENS' if b.get('sequence_takeover', b.get('scene_takeover', False)) else '')),wraplength=190).pack()
+        if self.dev_mode:
+            if b.get('api_enabled'): ctk.CTkLabel(card,text='API: '+str(b.get('api_name','')),text_color='#a9bfd8',wraplength=190).pack()
+            self.btn(card,'Rediger',lambda i=i,b=b:self.preset_button_editor(i) if 'preset' in b else self.show_editor(i))
+        self.panel_order_controls(card,'show_buttons',i)
     def show_editor(self,index=None):
         if not self.require_dev(): return
         options={f'Scene: {n}':('scene',n) for n in self.data['scenes']}
@@ -1083,6 +1157,7 @@ class App(ctk.CTk):
         p=self.page('Rediger sekvensknapp'); name=self.entry(p,'Knappnavn',b.get('name','')); color=self.entry(p,'Knappfarge (hex)',b.get('color','#344e6c'))
         loop=tk.BooleanVar(value=b.get('loop',False)); ctk.CTkCheckBox(p,text='Gjenta sekvens (loop)',variable=loop).pack(anchor='w',padx=8,pady=8)
         takeover=tk.BooleanVar(value=b.get('sequence_takeover', b.get('scene_takeover', False))); ctk.CTkCheckBox(p,text='Takeover-sekvens – eksklusiv lysutgang',variable=takeover).pack(anchor='w',padx=8,pady=8)
+        api_enabled,api_name=self.api_button_fields(p,b)
         area=ctk.CTkFrame(p); area.pack(fill='x'); rows=[]
         def move(item,delta):
             i=rows.index(item); j=i+delta
@@ -1105,6 +1180,7 @@ class App(ctk.CTk):
                 steps=[{options[sc.get()][0]:options[sc.get()][1], 'seconds':float(sec.get().replace(',','.'))} for _,sc,sec in rows]
                 assert all(math.isfinite(x['seconds']) and .1<=x['seconds']<=86400 for x in steps),'Varighet må være 0,1–86400 sekunder'
                 d=copy.deepcopy(self.data); item=dict(name=n,color=col,loop=loop.get(),steps=steps,sequence_takeover=takeover.get())
+                self.set_api_button_fields(item,index,api_enabled,api_name)
                 if index is None: d['show_buttons'].append(item)
                 else: d['show_buttons'][index]=item
                 self.save(d,reset=False); self.show_page()
@@ -1135,7 +1211,7 @@ class App(ctk.CTk):
                 if device['id'] in scene and 'seg' not in self.states.get(wled_key(device),{}):
                     raise ValueError('Koble til '+device['name']+' før sekvensen startes, slik at tidligere lysoppsett kan gjenopprettes.')
 
-    def start_sequence_takeover(self,b):
+    def start_sequence_takeover(self,b,raise_errors=False):
         self.stop_effect_test()
         # Freeze scene definitions, not the underlying manual state.
         try:
@@ -1151,7 +1227,7 @@ class App(ctk.CTk):
                 scene=self.data['scenes'][step['scene']]; states={}
                 for i,f in enumerate(self.data['fixtures']):
                     entry=scene[f['id']]
-                    if electrical_model(entry['model'])!=electrical_model(self.data['models'][f['model']]):
+                    if not scene_model_compatible(entry,self.data['models'][f['model']]):
                         raise ValueError('Inkompatibel armaturmodell: '+f['name'])
                     st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}
                     if st.pop('on',True) is False:
@@ -1163,9 +1239,12 @@ class App(ctk.CTk):
                 self.add_wled_scene_states(scene,states)
                 steps.append((step['scene'],seconds,states))
             if not steps or (not self.data['fixtures'] and not self.data.get('wled_devices')): raise ValueError('Ingen scener eller armaturer')
-        except Exception as e: return self.error('Takeover kan ikke startes: '+str(e))
+        except Exception as e:
+            if raise_errors: raise ValueError('Takeover kan ikke startes: '+str(e)) from e
+            return self.error('Takeover kan ikke startes: '+str(e))
         self.sequence_takeover=dict(name=b['name'],steps=steps,loop=b.get('loop',False),index=0,deadline=0,states=copy.deepcopy(self.states))
         self.advance_sequence_takeover()
+        return self.sequence_takeover is not None
 
     def advance_sequence_takeover(self):
         p=self.sequence_takeover
@@ -1189,12 +1268,16 @@ class App(ctk.CTk):
             self.takeover_stop.pack(side='bottom',fill='x',padx=8,pady=4,before=self.nav_items._parent_frame)
         self.takeover_status.configure(text=f"TAKEOVER-SEKVENS AKTIV\n{p['name']}\n{i+1}/{len(p['steps'])}: {name}",fg_color='#a83232')
 
-    def start_playback(self,b):
-        if b.get('sequence_takeover', b.get('scene_takeover', False)): return self.start_sequence_takeover(b)
-        if not b.get('steps'): return self.error('Knappen mangler scener. Rediger knappen først.')
-        try: self.check_wled_sequence_restore(b)
-        except Exception as e: return self.error(e)
+    def start_playback(self,b,raise_errors=False):
+        if b.get('sequence_takeover', b.get('scene_takeover', False)): return self.start_sequence_takeover(b,raise_errors)
+        try:
+            if not b.get('steps'): raise ValueError('Knappen mangler scener. Rediger knappen først.')
+            self.check_wled_sequence_restore(b)
+        except Exception as e:
+            if raise_errors: raise
+            return self.error(e)
         self.stop_playback(restore=True); self.playback=dict(button=copy.deepcopy(b),index=0,deadline=0,previous_states=copy.deepcopy(self.states)); self.advance_playback()
+        return self.playback is not None
     def advance_playback(self):
         p=self.playback
         if p is None or time.monotonic()<p['deadline']: return
@@ -1359,6 +1442,8 @@ class App(ctk.CTk):
         old=self.data.get('effects',{}).get(ident,{})
         p=self.page('Rediger '+kind.lower()+'seffekt'); self.btn(p,'‹ Tilbake til effekter',lambda:self.effects_page(kind),fg_color='#344e6c'); name=self.entry(p,'Navn',old.get('name',''))
         ctk.CTkLabel(p,text='Pan/Tilt: 0–255 tilsvarer -100 til +100 % av bredde/høyde. Andre kanaler: direkte DMX.\nVelg kanal og kurveform. Grafen viser én periode.').pack(anchor='w',padx=8)
+        if old and not effect_compatible(old,model,kind):
+            ctk.CTkLabel(p,text='Armaturmodellen er endret. '+('Velg kanalene på nytt.' if old.get('model_review_required') else 'Kontroller kanalene og effektverdiene før lagring.'),text_color='#ffbd65',wraplength=500).pack(anchor='w',padx=8,pady=5)
         testbar=ctk.CTkFrame(p); testbar.pack(fill='x',padx=8,pady=8)
         ctk.CTkLabel(testbar,text='Live-test på fysisk armatur',font=('Arial',16,'bold')).pack(anchor='w',padx=8)
         targets={f"{f['name']} · U{f['universe']} / {f['address']}":i for i,f in enumerate(self.data['fixtures']) if f['model']==model_name}
@@ -1367,7 +1452,7 @@ class App(ctk.CTk):
         rows=[]
         for j,c in enumerate(model):
             if not self.effect_channel_allowed(c,kind): continue
-            tr=old.get('tracks',{}).get(str(j),{})
+            tr={} if old.get('model_review_required') else old.get('tracks',{}).get(str(j),{})
             rows.append(self.effect_track_editor(p,j,c,tr))
         def read_effect():
                 n=name.get().strip(); tracks={}
@@ -1599,6 +1684,9 @@ class App(ctk.CTk):
             saved=old.get('targets',{}).get(f['id'],{})
             st=self.fixture_state(i)
             box=self.fold_section(p,('preset',f['id']),f"{f['name']} · {f['model']}")
+            if saved and not preset_model_compatible(saved,model):
+                ctk.CTkLabel(box,text='Armaturmodellen er endret. '+('Velg kanalene på nytt.' if saved.get('model_review_required') else 'Kontroller kanalene og verdiene før lagring.'),text_color='#ffbd65',wraplength=460).pack(anchor='w',padx=8,pady=4)
+                if saved.get('model_review_required'): saved={}
             fields=[]
             for j,c in enumerate(model):
                 if c['role'] in ('Pan','Pan Fine','Tilt','Tilt Fine','Ubrukt'): continue
@@ -1663,7 +1751,7 @@ class App(ctk.CTk):
             self.btn(p,'Slett preset',delete,fg_color='#a83232')
 
     def flash_key_press(self,event):
-        if self.current_page=='Sekvenser' and event.keysym in self.flash_keys:
+        if self.current_page=='Scener' and event.keysym in self.flash_keys:
             self.start_preset_flash('key:'+event.keysym,*self.flash_keys[event.keysym])
             return 'break'
 
@@ -1687,27 +1775,31 @@ class App(ctk.CTk):
                     raise ValueError(device['name']+': '+str(e)) from e
                 wled_targets[key]=values
             else:
-                if fid not in fixtures or electrical_model(self.data['models'][fixtures[fid][1]['model']])!=target['model']:
+                if fid not in fixtures or not preset_model_compatible(target,self.data['models'][fixtures[fid][1]['model']]):
                     raise ValueError('Armatur mangler eller modellen er endret. Rediger preset først.')
                 i,f=fixtures[fid]; dmx_targets[i]=target
         return dmx_targets,wled_targets
 
-    def start_preset_flash(self,source,ident,button,color,level):
-        if source in self.preset_flash: return
-        item=self.data['presets'].get(ident)
-        if not item: return self.error('Preset finnes ikke')
-        try: targets,wled_targets=self.resolve_preset_targets(item)
-        except Exception as e: return self.error(e)
+    def start_preset_flash(self,source,ident,button,color,level,raise_errors=False):
+        if source in self.preset_flash: return True
+        try:
+            item=self.data['presets'].get(ident)
+            if not item: raise ValueError('Preset finnes ikke')
+            targets,wled_targets=self.resolve_preset_targets(item)
+        except Exception as e:
+            if raise_errors: raise
+            return self.error(e)
         self.flash_serial+=1
         self.preset_flash[source]=dict(targets=copy.deepcopy(targets),wled_targets=copy.deepcopy(wled_targets),button=button,color=color,level=level,serial=self.flash_serial,motion={})
-        button.configure(fg_color='#28734e')
+        if button is not None and button.winfo_exists(): button.configure(fg_color='#28734e')
+        return True
 
     def release_preset_flash(self,source=None):
         for key in list(self.preset_flash) if source is None else [source]:
             flash=self.preset_flash.pop(key,None)
             if flash is None: continue
             button=flash['button']
-            if button.winfo_exists() and not any(x['button'] is button for x in self.preset_flash.values()):
+            if button is not None and button.winfo_exists() and not any(x['button'] is button for x in self.preset_flash.values()):
                 button.configure(fg_color=flash['color'])
 
     def apply_takeover(self,dt):
@@ -1796,21 +1888,23 @@ class App(ctk.CTk):
         mode=ctk.CTkOptionMenu(p,values=['Trigger','Flash']); mode.set(b.get('mode','Trigger')); mode.pack(fill='x',padx=8)
         ctk.CTkLabel(p,text='Takeover-level (kun Flash)').pack(anchor='w',padx=8)
         level=ctk.CTkOptionMenu(p,values=['0','1','2','3','4']); level.set(str(b.get('takeover',0))); level.pack(fill='x',padx=8)
+        api_enabled,api_name=self.api_button_fields(p,b,flash_only=True)
         def save():
             try:
                 n=name.get().strip(); col=color.get().strip()
                 if not n or len(col)!=7 or not col.startswith('#'): raise ValueError('Oppgi navn og hex-farge')
                 int(col[1:],16)
                 d=copy.deepcopy(self.data); item=dict(name=n,color=col,preset=options[opt.get()],mode=mode.get(),takeover=int(level.get()) if mode.get()=='Flash' else 0)
+                self.set_api_button_fields(item,index,api_enabled,api_name)
                 if index is None: d['show_buttons'].append(item)
                 else: d['show_buttons'][index]=item
-                self.save(d,reset=False); self.show_page()
+                self.save(d,reset=False); self.scenes_page()
             except Exception as e: self.error(e)
         self.btn(p,'Lagre knapp',save)
         if index is not None:
             def delete():
-                if not messagebox.askyesno('Slett','Slette showknappen?',parent=self): return
-                d=copy.deepcopy(self.data); d['show_buttons'].pop(index); self.save(d,reset=False); self.show_page()
+                if not messagebox.askyesno('Slett','Slette preset-knappen?',parent=self): return
+                d=copy.deepcopy(self.data); d['show_buttons'].pop(index); self.save(d,reset=False); self.scenes_page()
             self.btn(p,'Slett knapp',delete,fg_color='#a83232')
 
     def head_card(self,p,i,f):
@@ -1895,15 +1989,19 @@ class App(ctk.CTk):
         if choices:
             opt=ctk.CTkOptionMenu(p,values=list(choices),command=lambda v:self.set_channel(i,j,choices[v])); opt.set(next((n for n,v in choices.items() if v==value),'Velg verdi')); opt.pack(fill='x',padx=8,pady=4)
             self.control_refresh.append(lambda:opt.set(next((n for n,v in choices.items() if v==self.fixture_state(i)['values'].get(j,c['off'])), 'Velg verdi')))
-    def release_flashes(self,event=None):
-        self.release_preset_flash('mouse' if event is not None else None)
+    def release_flashes(self,event=None,include_api=True):
+        if event is not None: self.release_preset_flash('mouse')
+        elif include_api: self.release_preset_flash()
+        else:
+            for source in list(self.preset_flash):
+                if not source.startswith('api:'): self.release_preset_flash(source)
         for (i,j),(_,release,b) in list(self.flashes.items()):
             if release is not None:
                 st=self.fixture_state(i); st['active']=True; st['values'][j]=round(release)
             if b.winfo_exists(): b.configure(fg_color='#344e6c')
         self.flashes.clear()
     def check_flash_focus(self,event=None):
-        self.after_idle(lambda: self.release_flashes() if self.focus_displayof() is None else None)
+        self.after_idle(lambda: self.release_flashes(include_api=False) if self.focus_displayof() is None else None)
     def fold_section(self,parent,key,title,default=False):
         if not hasattr(self,"seen_sections"): self.seen_sections=set()
         if key not in self.seen_sections:
@@ -2113,6 +2211,7 @@ class App(ctk.CTk):
 
     def tick(self):
         if self.closing: return
+        self.api_tick()
         self.advance_playback()
         now=time.monotonic(); dt=min(.1,now-self.last); self.last=now; self.frames={u:bytearray(512) for u in range(1,9)}
         for i in range(len(self.data['fixtures'])): self.fixture_state(i)
@@ -2196,9 +2295,216 @@ class App(ctk.CTk):
             messagebox.showinfo('Prosjekt importert','Prosjektet er lastet inn.\nSikkerhetskopi: '+str(backup),parent=self)
         except Exception as e: self.error(e)
 
+    def api_button_fields(self,p,b,flash_only=False):
+        box=ctk.CTkFrame(p,fg_color='#20334B'); box.pack(fill='x',padx=8,pady=8)
+        ctk.CTkLabel(box,text='Ekstern styring (API)',font=('Arial',16,'bold')).pack(anchor='w',padx=8,pady=(8,2))
+        enabled=tk.BooleanVar(value=b.get('api_enabled',False))
+        ctk.CTkCheckBox(box,text='Tillat ekstern aktivering'+(' (kun Flash)' if flash_only else ''),variable=enabled).pack(anchor='w',padx=8,pady=4)
+        name=self.entry(box,'API-navn (bokstaver, tall, _ og -)',b.get('api_name',''))
+        return enabled,name
+
+    def set_api_button_fields(self,item,index,enabled,name):
+        allow=bool(enabled.get()) and ('preset' not in item or item.get('mode')=='Flash')
+        alias=name.get().strip()
+        if allow:
+            if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',alias):
+                raise ValueError('Oppgi et API-navn med 1–64 bokstaver, tall, _ eller -')
+            if any(i!=index and b.get('api_enabled') and str(b.get('api_name','')).casefold()==alias.casefold() for i,b in enumerate(self.data['show_buttons'])):
+                raise ValueError('API-navnet brukes allerede av en annen knapp')
+        item.update(api_enabled=allow,api_name=alias)
+
+    def api_button(self,name,kind=None):
+        if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',name):
+            raise ValueError('Oppgi knappens API-navn')
+        matches=[b for b in self.data['show_buttons'] if b.get('api_enabled') is True and isinstance(b.get('api_name'),str) and b['api_name'].casefold()==name.casefold()]
+        if len(matches)!=1: raise ValueError('Ukjent, deaktivert eller duplisert API-navn')
+        b=matches[0]
+        actual='flash' if 'preset' in b and b.get('mode')=='Flash' else 'sequence' if 'preset' not in b and b.get('steps') else None
+        if actual is None or (kind is not None and actual!=kind): raise ValueError('API-navnet har feil knappetype')
+        return b,actual
+
+    def start_api_server(self):
+        if self.api_server is not None: return
+        server=ApiServer(self.api_config)
+        server.start()
+        self.api_server=server; self.api_error=''; self.api_status_cache=None
+
+    def stop_api_server(self,stop_sequences=True):
+        server=self.api_server; self.api_server=None
+        if server is not None: server.stop()
+        for source in list(self.preset_flash):
+            if source.startswith('api:'): self.release_preset_flash(source)
+        if stop_sequences:
+            if self.playback and self.playback.get('api_run_id'): self.stop_playback(restore=True)
+            if self.sequence_takeover and self.sequence_takeover.get('api_run_id'): self.stop_sequence_takeover()
+        self.api_status_cache=None
+
+    def api_settings(self,p):
+        box=ctk.CTkFrame(p,fg_color='#20334B'); box.pack(fill='x',padx=8,pady=12)
+        ctk.CTkLabel(box,text='TCP / JSON API',font=('Arial',20,'bold')).pack(anchor='w',padx=8,pady=8)
+        status=ctk.CTkLabel(box,text=self.api_status_text(),wraplength=550); status.pack(anchor='w',padx=8)
+        enabled=tk.BooleanVar(value=self.api_config['enabled'])
+        ctk.CTkCheckBox(box,text='Aktiver API-server',variable=enabled).pack(anchor='w',padx=8,pady=6)
+        host=self.entry(box,'Lytteadresse (127.0.0.1 lokalt, egen LAN-IP eller 0.0.0.0)',self.api_config['host'])
+        port=self.entry(box,'TCP-port',self.api_config['port'])
+        token=self.entry(box,'API-nøkkel (deles kun med EKS)',self.api_config['token'])
+        def copy_token():
+            self.clipboard_clear(); self.clipboard_append(token.get())
+        self.btn(box,'Kopier API-nøkkel',copy_token)
+        def apply():
+            if not self.require_dev(): return
+            try:
+                config=validate_config(dict(enabled=bool(enabled.get()),host=host.get().strip(),port=int(port.get()),token=token.get().strip()))
+                if config['enabled'] and config['host']!='127.0.0.1' and not messagebox.askyesno('Tillat LAN-tilgang','API-et bruker ukryptert TCP. Bruk bare internt, betrodd nettverk og ikke åpne porten mot internett. Fortsette?',parent=self): return
+                old=self.api_config
+                self.stop_api_server(); self.api_config=config
+                try:
+                    if config['enabled']: self.start_api_server()
+                    write_project_json(API_CONFIG,config)
+                except Exception:
+                    self.stop_api_server(); self.api_config=old
+                    if old['enabled']:
+                        try: self.start_api_server()
+                        except Exception as e: self.api_error=str(e)
+                    raise
+                self.api_error=''
+                self.settings()
+            except Exception as e:
+                self.error(e)
+                if status.winfo_exists(): status.configure(text=self.api_status_text())
+        self.btn(box,'Lagre API-innstillinger',apply,fg_color='#28734e')
+        ctk.CTkLabel(box,text='Kun API-merkede sekvens- og Flash-knapper kan brukes eksternt. API-serveren kjører også i brukermodus.',wraplength=550,justify='left').pack(anchor='w',padx=8,pady=8)
+
+    def api_status_text(self):
+        if self.api_server is not None:
+            n=sum(source.startswith('api:') for source in self.preset_flash)
+            return f"API: {self.api_config['host']}:{self.api_config['port']}"+(f" · {n} Flash aktiv" if n else '')
+        return 'API av' if not self.api_error else 'API-feil: '+self.api_error
+
+    def api_status(self):
+        runs=[]
+        for p,takeover in ((self.playback,False),(self.sequence_takeover,True)):
+            if p is None: continue
+            runs.append(dict(name=p['name'] if takeover else p['button']['name'],api_name=p.get('api_name'),run_id=p.get('api_run_id'),takeover=takeover,step=p['index']))
+        return dict(success=True,sequences=runs,takeover=self.sequence_takeover is not None,
+                    flashes=[dict(name=f.get('api_name'),level=f['level'],output_active=self.sequence_takeover is None)
+                             for source,f in self.preset_flash.items() if source.startswith('api:')],
+                    status=getattr(self,'playback_text',''))
+
+    def api_validate_sequence(self,b):
+        if not b.get('steps') or not (self.data['fixtures'] or self.data.get('wled_devices')):
+            raise ValueError('Ingen trinn eller armaturer')
+        self.check_wled_sequence_restore(b)
+        for step in b['steps']:
+            seconds=float(step['seconds'])
+            if not math.isfinite(seconds) or not .1<=seconds<=86400: raise ValueError('Ugyldig trinnvarighet')
+            if 'preset' in step:
+                self.resolve_preset_targets(self.data['presets'][step['preset']])
+            else:
+                scene=self.data['scenes'].get(step.get('scene'))
+                if not isinstance(scene,dict): raise ValueError('En scene mangler')
+                if any(not scene_model_compatible(scene.get(f['id']),self.data['models'][f['model']]) for f in self.data['fixtures']):
+                    raise ValueError('En scene har inkompatible armaturer')
+                prepared={}
+                self.add_wled_scene_states(scene,prepared,self.states)
+                if not self.data['fixtures'] and not prepared: raise ValueError('Scenen mangler kompatible armaturer')
+
+    def api_command(self,session,request):
+        action=request.get('action')
+        if action=='get_buttons':
+            buttons=[]
+            for b in self.data['show_buttons']:
+                if not b.get('api_enabled'): continue
+                try: item,kind=self.api_button(b.get('api_name'))
+                except ValueError: continue
+                if item is not b: continue
+                buttons.append(dict(name=b['api_name'],label=b['name'],type=kind,
+                                    **({'takeover':b.get('takeover',0)} if kind=='flash' else {'takeover':b.get('sequence_takeover',b.get('scene_takeover',False)),'loop':b.get('loop',False)})))
+            return dict(success=True,buttons=buttons)
+        if action=='get_status': return self.api_status()
+        if action=='start_sequence':
+            b,_=self.api_button(request.get('name'),'sequence')
+            self.api_validate_sequence(b)
+            if not self.start_playback(b,raise_errors=True): raise ValueError(getattr(self,'playback_text','Sekvensen kunne ikke startes'))
+            takeover=b.get('sequence_takeover',b.get('scene_takeover',False))
+            current=self.sequence_takeover if takeover else self.playback
+            run_id=uuid.uuid4().hex
+            current.update(api_run_id=run_id,api_name=b['api_name'])
+            return dict(success=True,name=b['api_name'],run_id=run_id,takeover=bool(takeover))
+        if action=='stop_sequence':
+            # An old API stop request must never stop a locally started sequence.
+            name=request.get('name'); run_id=request.get('run_id')
+            if name is not None and not isinstance(name,str): raise ValueError('Ugyldig API-navn')
+            if run_id is not None and not isinstance(run_id,str): raise ValueError('Ugyldig run_id')
+            stopped=[]
+            for p,takeover in ((self.playback,False),(self.sequence_takeover,True)):
+                if not p or not p.get('api_run_id'): continue
+                if name is not None and name.casefold()!=p.get('api_name','').casefold(): continue
+                if run_id is not None and run_id!=p['api_run_id']: continue
+                stopped.append(p['api_run_id'])
+                if takeover: self.stop_sequence_takeover()
+                else: self.stop_playback(restore=True)
+            return dict(success=True,stopped=stopped)
+        if action in ('flash_on','flash_off'):
+            name=request.get('name')
+            if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',name): raise ValueError('Oppgi Flash-knappens API-navn')
+            source='api:'+session+':'+name.casefold()
+            if action=='flash_off':
+                active=source in self.preset_flash; self.release_preset_flash(source)
+                return dict(success=True,released=active)
+            b,_=self.api_button(name,'flash')
+            hold=request.get('hold_seconds',10)
+            if type(hold) not in (float,int) or not math.isfinite(hold) or not .1<=hold<=60: raise ValueError('hold_seconds må være mellom 0,1 og 60')
+            level=int(b.get('takeover',0))
+            if not 0<=level<=4: raise ValueError('Ugyldig Takeover-level')
+            current=self.preset_flash.get(source)
+            preset=self.data['presets'].get(b['preset'])
+            if current and (current.get('api_definition')!=b or current.get('api_preset')!=preset):
+                self.release_preset_flash(source); current=None
+            if current is None:
+                self.start_preset_flash(source,b['preset'],None,b.get('color','#344e6c'),level,raise_errors=True)
+            self.preset_flash[source].update(api_session=session,api_name=b['api_name'],api_deadline=time.monotonic()+hold,api_definition=copy.deepcopy(b),api_preset=copy.deepcopy(preset))
+            return dict(success=True,name=b['api_name'],hold_seconds=hold,output_active=self.sequence_takeover is None)
+        raise ValueError('Ukjent API-kommando')
+
+    def api_tick(self):
+        server=self.api_server
+        if server is not None:
+            started=time.monotonic()
+            for _ in range(4):
+                if time.monotonic()-started>.008: break
+                try: session,request,future=server.commands.get_nowait()
+                except queue.Empty: break
+                if not future.set_running_or_notify_cancel(): continue
+                if not server.connected(session):
+                    future.set_result(dict(success=False,error='Forbindelsen er lukket')); continue
+                try: result=self.api_command(session,request)
+                except Exception as e: result=dict(success=False,error=str(e))
+                future.set_result(result)
+        now=time.monotonic()
+        active_names=set()
+        for source,flash in list(self.preset_flash.items()):
+            if not source.startswith('api:'): continue
+            try:
+                b,_=self.api_button(flash['api_name'],'flash')
+                valid=(server is not None and server.connected(flash['api_session']) and now<flash['api_deadline']
+                       and b==flash['api_definition'] and self.data['presets'].get(b['preset'])==flash['api_preset'])
+            except (ValueError,KeyError,TypeError): valid=False
+            if not valid: self.release_preset_flash(source)
+            else: active_names.add(flash['api_name'].casefold())
+        for alias,(button,color) in list(self.api_flash_cards.items()):
+            if not button.winfo_exists(): continue
+            local=any(x.get('button') is button for x in self.preset_flash.values())
+            wanted='#28734e' if local or (alias in active_names and self.sequence_takeover is None) else color
+            if button.cget('fg_color')!=wanted: button.configure(fg_color=wanted)
+        text=self.api_status_text()
+        if text!=self.api_status_cache:
+            self.api_status_cache=text; self.api_nav_status.configure(text=text)
+
     def settings(self):
         if not self.require_dev(): return
         p=self.page('Innstillinger'); self.btn(p,'Deaktiver Dev-mode' if self.dev_mode else 'Aktiver Dev-mode',self.toggle_dev);  ctk.CTkLabel(p,text='Utgang: uDMX USB – univers 1 (25 Hz)\nUnivers 2–8: simulering. Se tilkoblingsstatus i sidemenyen.\nKonfigurasjon: '+str(DATA),wraplength=700).pack(pady=20)
+        self.api_settings(p)
         self.btn(p,'Eksporter prosjekt',self.export_project,height=42)
         self.btn(p,'Importer prosjekt',self.import_project,height=42)
         ctk.CTkLabel(p,text='Import erstatter prosjektet. Eksport inkluderer lagrede oppsett, ikke aktive effekter.',wraplength=650).pack(pady=12)
