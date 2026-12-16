@@ -9,7 +9,7 @@ from wled_output import WLEDOutput, normalize_host, normalize_state
 
 ROOT=Path(__file__).resolve().parent
 if getattr(sys, 'frozen', False):
-    ROOT = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Elektra' / 'Moving Head Control'
+    ROOT = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'Elektra' / 'Light Controller'
     ROOT.mkdir(parents=True, exist_ok=True)
 DATA=ROOT/'data.json'
 SHOW_SNAPSHOT=ROOT/'show_snapshot.json'
@@ -244,14 +244,14 @@ def remap_model_channels(data,old_name,new_name,old_model,new_model,order,snapsh
 
 class App(ctk.CTk):
     def __init__(self):
-        super().__init__(); self.title('Elektra Moving Head Control'); self.geometry('1200x800'); self.minsize(850,600)
+        super().__init__(); self.title('Elektra Light Controller'); self.geometry('1200x800'); self.minsize(850,600)
         self.sequence_takeover=None; self.preset_flash={}; self.flash_keys={}; self.flash_serial=0; self.playback=None; self.play_status=None; self.flashes={}; self.dev_mode=False; self.data=load(); self.expanded_sections=set(); self.states={}; self.frames={u:bytearray(512) for u in range(1,9)}; self.selected=set(); self.monitor=None; self.monitor_window=None; self.external_monitor=None; self.external_universe=None; self.last=time.monotonic()
         self.wled_workers={}; self.wled_card_updates=[]; self.wled_status_time=0
         self.sync_wled_workers()
         self.takeover_border=ctk.CTkFrame(self,fg_color='transparent',corner_radius=0); self.takeover_border.pack(fill='both',expand=True)
         self.window_content=ctk.CTkFrame(self.takeover_border,corner_radius=0); self.window_content.pack(fill='both',expand=True,padx=5,pady=5)
         self.nav=ctk.CTkFrame(self.window_content,width=210,fg_color='#20334B'); self.nav.pack(side='left',fill='y',padx=8,pady=8)
-        ctk.CTkLabel(self.nav,text='ELEKTRA\nMoving Head Control',font=('Arial',20,'bold')).pack(pady=12,padx=10)
+        ctk.CTkLabel(self.nav,text='ELEKTRA\nLight Controller',font=('Arial',20,'bold')).pack(pady=12,padx=10)
         self.nav_items=ctk.CTkScrollableFrame(self.nav,width=210,height=100,fg_color='transparent')
         self.rebuild_nav()
         self.blackout_button=self.btn(self.nav,'SLÅ AV ALT',self.zero,fg_color='#a83232',height=46,font=('Arial',16,'bold')); self.blackout_button.pack_forget(); self.dmx_status=ctk.CTkLabel(self.nav,text='Kobler til uDMX ...',wraplength=185); self.dmx_status.pack(side='bottom',pady=8); self.blackout_button.pack(side='bottom',fill='x',padx=8,pady=4)
@@ -266,7 +266,7 @@ class App(ctk.CTk):
         BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
         self.iconbitmap(os.path.join(BASE_DIR, "ELC+.ico"))
 
-        self.title('Elektra Moving Head Control')
+        self.title('Elektra Light Controller')
         self.geometry('1200x800')
         self.minsize(850,600)
         self.dmx_output = DMXOutput(hz=25)

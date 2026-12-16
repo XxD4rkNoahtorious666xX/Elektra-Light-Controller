@@ -1,13 +1,13 @@
 [Setup]
 AppId=Elektra.MovingHeadControl
-AppName=Elektra Moving Head Control
+AppName=Elektra Light Controler
 AppVersion=0.8.1
 AppPublisher=Elektra
-DefaultDirName={localappdata}\Programs\Elektra\Moving Head Control
+DefaultDirName={localappdata}\Programs\Elektra\Light Controller
 DefaultGroupName=Elektra
 PrivilegesRequired=lowest
 OutputDir=Output
-OutputBaseFilename=Elektra_Moving_Head_Control_Setup_0.8.1
+OutputBaseFilename=Elektra_Light_Controller_1.0.0
 SetupIconFile=ELC+.ico
 UninstallDisplayIcon={app}\_internal\ELC+.ico
 Compression=lzma2
@@ -22,11 +22,11 @@ Name: "norwegian"; MessagesFile: "compiler:Languages\Norwegian.isl"
 Name: "desktopicon"; Description: "Opprett snarvei på skrivebordet"; Flags: unchecked
 
 [Files]
-Source: "dist\Elektra Moving Head Control\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\Elektra Light Controller\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Elektra Moving Head Control"; Filename: "{app}\Elektra Moving Head Control.exe"; IconFilename: "{app}\_internal\ELC+.ico"
-Name: "{autodesktop}\Elektra Moving Head Control"; Filename: "{app}\Elektra Moving Head Control.exe"; IconFilename: "{app}\_internal\ELC+.ico"; Tasks: desktopicon
+Name: "{group}\Elektra Light Controller"; Filename: "{app}\Elektra Light Controller.exe"; IconFilename: "{app}\_internal\ELC+.ico"
+Name: "{autodesktop}\Elektra Light Controller"; Filename: "{app}\Elektra Light Controller.exe"; IconFilename: "{app}\_internal\ELC+.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Elektra Moving Head Control.exe"; Description: "Start Elektra Moving Head Control"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Elektra Light Controller.exe"; Description: "Start Elektra Light Controller"; Flags: nowait postinstall skipifsilent
