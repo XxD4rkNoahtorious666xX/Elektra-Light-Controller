@@ -19,7 +19,7 @@ echo Bygger programmet...
     --clean ^
     --onedir ^
     --windowed ^
-    --name "Elektra Moving Head Control" ^
+    --name "Elektra Light Controller Plus" ^
     --icon="ELC+.ico" ^
     --add-data "ELC+.ico;." ^
     --version-file version.txt ^

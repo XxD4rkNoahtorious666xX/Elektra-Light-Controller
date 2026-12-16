@@ -17,7 +17,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -34,7 +36,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -51,7 +55,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -68,7 +74,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -85,7 +93,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -102,7 +112,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -119,7 +131,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -136,7 +150,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Pan",
@@ -153,7 +169,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Bevegelse",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -170,7 +188,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Tilt",
@@ -187,7 +207,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Bevegelse",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -204,7 +226,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -221,7 +245,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -238,7 +264,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Dimmer",
@@ -255,7 +283,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Lys",
+          "name": "lysfrekvens"
         },
         {
           "role": "Dimmer",
@@ -269,7 +299,7 @@
               "control": "Slider",
               "label": "Lysstyrke",
               "visibility": "Sammenleggbar",
-              "color": "#344e6c",
+              "color": "#ff0000",
               "restore": true
             },
             {
@@ -277,12 +307,14 @@
               "control": "Toggle",
               "label": "av / på",
               "visibility": "Sammenleggbar",
-              "color": "#344e6c",
+              "color": "#00ff00",
               "restore": true,
               "button_off": 0,
               "button_on": 255
             }
-          ]
+          ],
+          "effect_category": "Lys",
+          "name": "lysstyrke"
         },
         {
           "role": "Egendefinert",
@@ -299,7 +331,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -316,7 +350,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         },
         {
           "role": "Egendefinert",
@@ -333,7 +369,9 @@
               "color": "#344e6c",
               "restore": true
             }
-          ]
+          ],
+          "effect_category": "Ingen",
+          "name": ""
         }
       ],
       "name": "number 1",
@@ -357,7 +395,51 @@
         ],
         "elapsed": 0
       }
+    },
+    "99075c8ec9794732b83049350f74c55b": {
+      "type": "wled",
+      "name": "Tak",
+      "state": {
+        "on": true,
+        "bri": 138,
+        "seg": [
+          {
+            "id": 0,
+            "on": true,
+            "bri": 255,
+            "col": [
+              [
+                255,
+                0,
+                0
+              ],
+              [
+                0,
+                255,
+                0
+              ],
+              [
+                0,
+                64,
+                128
+              ]
+            ],
+            "fx": 0,
+            "sx": 255,
+            "ix": 0,
+            "pal": 0,
+            "c1": 128,
+            "c2": 128,
+            "c3": 16,
+            "o1": false,
+            "o2": false,
+            "o3": false,
+            "rev": false,
+            "mi": false
+          }
+        ]
+      }
     }
   },
-  "saved": "15.12.2026 02:33:09"
+  "saved": "16.12.2026 01:56:48"
 }

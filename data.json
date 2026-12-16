@@ -298,7 +298,7 @@
             "control": "Slider",
             "label": "Lysstyrke",
             "visibility": "Sammenleggbar",
-            "color": "#344e6c",
+            "color": "#ff0000",
             "restore": true
           },
           {
@@ -306,7 +306,7 @@
             "control": "Toggle",
             "label": "av / på",
             "visibility": "Sammenleggbar",
-            "color": "#344e6c",
+            "color": "#00ff00",
             "restore": true,
             "button_off": 0,
             "button_on": 255
@@ -1689,6 +1689,13 @@
             "9": 255
           },
           "param": {}
+        },
+        "99075c8ec9794732b83049350f74c55b": {
+          "type": "wled",
+          "values": {
+            "on": true,
+            "seg:0:fx": 9
+          }
         }
       }
     }
@@ -1841,5 +1848,12 @@
         }
       }
     }
-  }
+  },
+  "wled_devices": [
+    {
+      "id": "99075c8ec9794732b83049350f74c55b",
+      "name": "Tak",
+      "host": "192.168.68.108"
+    }
+  ]
 }

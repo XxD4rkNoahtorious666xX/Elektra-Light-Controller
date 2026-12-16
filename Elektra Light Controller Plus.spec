@@ -32,7 +32,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='Elektra Moving Head Control',
+    name='Elektra Light Controller Plus',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -53,5 +53,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='Elektra Moving Head Control',
+    name='Elektra Light Controller Plus',
 )
