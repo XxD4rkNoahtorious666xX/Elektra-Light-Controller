@@ -58,6 +58,9 @@ class ELCClient:
     def stop_sequence(self, name=None, run_id=None):
         return self.request("stop_sequence", **({"run_id":run_id} if run_id else {"name":name} if name else {}))
 
+    def trigger_preset(self, name):
+        return self.request("trigger_preset", name=name)
+
     def flash_on(self, name, hold_seconds=10):
         return self.request("flash_on", name=name, hold_seconds=hold_seconds)
 

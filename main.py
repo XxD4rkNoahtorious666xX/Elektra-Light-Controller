@@ -1849,9 +1849,10 @@ class App(ctk.CTk):
                 for j,v in values.items():
                     self.frames[f['universe']][f['address']-1+j]=max(0,min(255,int(v)))
 
-    def activate_preset(self,ident,show=True):
+    def activate_preset(self,ident,show=True,raise_errors=False):
         item=self.data['presets'].get(ident)
         if not item:
+            if raise_errors: raise ValueError('Preset finnes ikke')
             if show: self.error('Preset finnes ikke')
             return False
         try:
@@ -1859,6 +1860,7 @@ class App(ctk.CTk):
             if show: self.stop_playback()
             self.apply_preset_states(item,self.states)
         except Exception as e:
+            if raise_errors: raise
             if show: self.error(e)
             return False
         if show:
@@ -1900,7 +1902,7 @@ class App(ctk.CTk):
         mode=ctk.CTkOptionMenu(p,values=['Trigger','Flash']); mode.set(b.get('mode','Trigger')); mode.pack(fill='x',padx=8)
         ctk.CTkLabel(p,text='Takeover-level (kun Flash)').pack(anchor='w',padx=8)
         level=ctk.CTkOptionMenu(p,values=['0','1','2','3','4']); level.set(str(b.get('takeover',0))); level.pack(fill='x',padx=8)
-        api_enabled,api_name,web_enabled=self.api_button_fields(p,b,flash_only=True)
+        api_enabled,api_name,web_enabled=self.api_button_fields(p,b)
         def save():
             try:
                 n=name.get().strip(); col=color.get().strip()
@@ -2307,18 +2309,18 @@ class App(ctk.CTk):
             messagebox.showinfo('Prosjekt importert','Prosjektet er lastet inn.\nSikkerhetskopi: '+str(backup),parent=self)
         except Exception as e: self.error(e)
 
-    def api_button_fields(self,p,b,flash_only=False):
+    def api_button_fields(self,p,b):
         box=ctk.CTkFrame(p,fg_color='#20334B'); box.pack(fill='x',padx=8,pady=8)
         ctk.CTkLabel(box,text='Ekstern styring',font=('Arial',16,'bold')).pack(anchor='w',padx=8,pady=(8,2))
         enabled=tk.BooleanVar(value=b.get('api_enabled',False))
         web=tk.BooleanVar(value=b.get('web_enabled',False))
-        ctk.CTkCheckBox(box,text='Tillat ekstern aktivering via TCP/API'+(' (kun Flash)' if flash_only else ''),variable=enabled).pack(anchor='w',padx=8,pady=4)
-        ctk.CTkCheckBox(box,text='Vis og tillat i webklient'+(' (kun Flash)' if flash_only else ''),variable=web).pack(anchor='w',padx=8,pady=4)
+        ctk.CTkCheckBox(box,text='Tillat ekstern aktivering via TCP/API',variable=enabled).pack(anchor='w',padx=8,pady=4)
+        ctk.CTkCheckBox(box,text='Vis og tillat i webklient',variable=web).pack(anchor='w',padx=8,pady=4)
         name=self.entry(box,'API-/webnavn (bokstaver, tall, _ og -)',b.get('api_name',''))
         return enabled,name,web
 
     def set_api_button_fields(self,item,index,enabled,name,web=None):
-        supported='preset' not in item or item.get('mode')=='Flash'
+        supported='preset' not in item or item.get('mode','Trigger') in ('Trigger','Flash')
         allow=bool(enabled.get()) and supported
         allow_web=bool(web.get()) and supported if web is not None else False
         alias=name.get().strip()
@@ -2336,7 +2338,10 @@ class App(ctk.CTk):
         matches=[b for b in self.data['show_buttons'] if (b.get('api_enabled') is True or b.get('web_enabled') is True) and isinstance(b.get('api_name'),str) and b['api_name'].casefold()==name.casefold()]
         if len(matches)!=1 or matches[0].get(scope) is not True: raise ValueError('Ukjent, deaktivert eller duplisert knapp')
         b=matches[0]
-        actual='flash' if 'preset' in b and b.get('mode')=='Flash' else 'sequence' if 'preset' not in b and b.get('steps') else None
+        if 'preset' in b:
+            actual={'Trigger':'trigger','Flash':'flash'}.get(b.get('mode','Trigger'))
+        else:
+            actual='sequence' if b.get('steps') else None
         if actual is None or (kind is not None and actual!=kind): raise ValueError('API-/webnavnet har feil knappetype')
         return b,actual
 
@@ -2390,7 +2395,7 @@ class App(ctk.CTk):
                 self.error(e)
                 if status.winfo_exists(): status.configure(text=self.api_status_text())
         self.btn(box,'Lagre API-innstillinger',apply,fg_color='#28734e')
-        ctk.CTkLabel(box,text='Kun API-merkede sekvens- og Flash-knapper kan brukes eksternt. API-serveren kjører også i brukermodus.',wraplength=550,justify='left').pack(anchor='w',padx=8,pady=8)
+        ctk.CTkLabel(box,text='Kun API-merkede sekvens- og preset-knapper kan brukes eksternt (Trigger og Flash). API-serveren kjører også i brukermodus.',wraplength=550,justify='left').pack(anchor='w',padx=8,pady=8)
 
     def start_web_server(self):
         if self.web_server is not None: return
@@ -2494,7 +2499,8 @@ class App(ctk.CTk):
 
     def api_command(self,session,request,web=False):
         action=request.get('action')
-        if web and action not in ('get_buttons','start_sequence','stop_sequence','flash_on','flash_off'):
+        if action=='activate_preset': action='trigger_preset'  # Compatibility alias; same button permissions.
+        if web and action not in ('get_buttons','start_sequence','stop_sequence','trigger_preset','flash_on','flash_off'):
             raise ValueError('Kommando er ikke tilgjengelig på web')
         if action=='get_buttons':
             buttons=[]
@@ -2503,8 +2509,10 @@ class App(ctk.CTk):
                 try: item,kind=self.api_button(b.get('api_name'),web=web)
                 except ValueError: continue
                 if item is not b: continue
-                buttons.append(dict(name=b['api_name'],label=b['name'],type=kind,
-                                    **({'takeover':b.get('takeover',0)} if kind=='flash' else {'takeover':b.get('sequence_takeover',b.get('scene_takeover',False)),'loop':b.get('loop',False)})))
+                button=dict(name=b['api_name'],label=b['name'],type=kind)
+                if kind=='flash': button['takeover']=b.get('takeover',0)
+                elif kind=='sequence': button.update(takeover=b.get('sequence_takeover',b.get('scene_takeover',False)),loop=b.get('loop',False))
+                buttons.append(button)
             if web:
                 for button in buttons:
                     definition,_=self.api_button(button['name'],web=True)
@@ -2516,6 +2524,11 @@ class App(ctk.CTk):
                 return dict(success=True,buttons=buttons,takeover=self.sequence_takeover is not None)
             return dict(success=True,buttons=buttons)
         if action=='get_status': return self.api_status()
+        if action=='trigger_preset':
+            b,_=self.api_button(request.get('name'),'trigger',web=web)
+            if not self.activate_preset(b['preset'],show=True,raise_errors=True):
+                raise ValueError('Preset kunne ikke aktiveres')
+            return dict(success=True,name=b['api_name'])
         if action=='start_sequence':
             b,_=self.api_button(request.get('name'),'sequence',web=web)
             self.api_validate_sequence(b)

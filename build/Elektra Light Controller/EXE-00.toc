@@ -84,7 +84,7 @@
  [],
  False,
  False,
- 1797440766,
+ 1797442782,
  [('runw.exe',
    'C:\\Users\\noah\\OneDrive\\Skrivebord\\Elektra-Light-Controller\\.venv\\Lib\\site-packages\\PyInstaller\\bootloader\\Windows-64bit-intel\\runw.exe',
    'EXECUTABLE')],
