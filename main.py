@@ -1,13 +1,52 @@
 import customtkinter as ctk
 import tkinter as tk
-from tkinter import messagebox, colorchooser, filedialog
+from tkinter import messagebox, colorchooser, filedialog, ttk
 import json, math, time, random, copy, uuid
 from pathlib import Path
-import os, sys, queue, re, socket
+import os, sys, queue, re, socket, ipaddress
 from dmx_output import DMXOutput
 from api_server import ApiServer, default_config, load_config, validate_config
+import web_server as web_module
 from web_server import WebControlServer, default_web_config, load_web_config, validate_web_config
+from urllib.parse import urlencode
 from wled_output import WLEDOutput, normalize_host, normalize_state, normalize_mac, format_mac
+
+# Add the autofill script to the existing web server templates rather than
+# replacing web_server.py (which may contain local icons/PWA customizations).
+WEB_QR_PREFILL_SCRIPT="""<script id="elc-qr-prefill">
+(function () {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    if (!hash.has('elc_code')) return;
+    const code = hash.get('elc_code');
+    // A URL fragment is not included in the HTTP request. Remove it from
+    // the visible URL/history entry immediately, even if already logged in.
+    try {
+        hash.delete('elc_code');
+        const rest = hash.toString();
+        history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+    } catch (_) { /* Manual login still works if history is unavailable. */ }
+    const input = document.querySelector('input#code, input[name="code"]');
+    if (input && /^[A-Za-z0-9]{8,64}$/.test(code)) input.value = code;
+    // Do not submit or authenticate automatically.
+})();
+</script>"""
+
+def install_web_qr_prefill():
+    login=getattr(web_module,'LOGIN_HTML',None)
+    app=getattr(web_module,'APP_HTML',None)
+    if not isinstance(login,str) or not isinstance(app,str): return False
+    # Guard for customized versions: do not expose credential QR codes if the
+    # login field is not recognized or a cleanup script cannot be installed.
+    if not re.search(r"""(?:id|name)\s*=\s*['"]code['"]""",login,re.I): return False
+    def inject(page):
+        if 'id="elc-qr-prefill"' in page: return page
+        if not re.search(r'</body\s*>',page,re.I): return None
+        return re.sub(r'</body\s*>',lambda match:WEB_QR_PREFILL_SCRIPT+match.group(0),page,count=1,flags=re.I)
+    login_new=inject(login); app_new=inject(app)
+    if login_new is None or app_new is None: return False
+    web_module.LOGIN_HTML=login_new
+    web_module.APP_HTML=app_new
+    return True
 
 ROOT=Path(__file__).resolve().parent
 if getattr(sys, 'frozen', False):
@@ -47,6 +86,51 @@ def display_items(model):
 
 def channel_name(c):
     return c.get('name','').strip() or c['role']
+
+# Address allocation is independent of current output values. Every channel in a
+# model's footprint is reserved, even hidden channels and roles marked Ubrukt.
+DMX_ADDRESS_COLORS=('#286b80','#76549f','#31754f','#925d2c','#91456c','#3b5fa7',
+                    '#697530','#934c40','#3b7480','#62538f','#497661','#865b49')
+DMX_FREE_COLOR='#344257'
+DMX_CONFLICT_COLOR='#a83232'
+
+def dmx_address_layout(data,universe):
+    slots=[[] for _ in range(512)]
+    fixtures=[]; warnings=[]
+    candidates=[]
+    for i,f in enumerate(data.get('fixtures',[])):
+        if f.get('universe')!=universe: continue
+        model=data.get('models',{}).get(f.get('model'))
+        start=f.get('address')
+        name=f.get('name','Armatur')
+        if not isinstance(model,list) or not model or type(start) is not int:
+            warnings.append(f'{name}: ugyldig adresse eller armaturmodell')
+            continue
+        end=start+len(model)-1
+        if not 1<=start<=end<=512:
+            warnings.append(f'{name}: adresseområde {start}–{end} utenfor universet')
+        candidates.append((start,i,end,f,model))
+    for color_index,(start,i,end,f,model) in enumerate(sorted(candidates,key=lambda x:(x[0],x[1]))):
+        record=dict(index=i,name=str(f.get('name','Armatur')),model=str(f.get('model','')),
+                    start=start,end=end,count=len(model),color=DMX_ADDRESS_COLORS[color_index%len(DMX_ADDRESS_COLORS)])
+        fixtures.append(record)
+        for address in range(max(1,start),min(512,end)+1):
+            offset=address-start
+            slots[address-1].append(dict(fixture=record,local=offset+1,channel=channel_name(model[offset])))
+    free=[]
+    first=None
+    for address,owners in enumerate(slots,1):
+        if not owners and first is None: first=address
+        elif owners and first is not None:
+            free.append((first,address-1)); first=None
+    if first is not None: free.append((first,512))
+    used=sum(bool(owners) for owners in slots)
+    conflicts=sum(len(owners)>1 for owners in slots)
+    return dict(universe=universe,fixtures=fixtures,slots=slots,free=free,
+                used=used,available=512-used,conflicts=conflicts,warnings=warnings)
+
+def dmx_address_range(first,last):
+    return f'{first:03}' if first==last else f'{first:03}–{last:03}'
 
 def electrical_model(model):
     return [{k:c.get(k) for k in ('role','min','max','off')} for c in model]
@@ -290,11 +374,13 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__(); self.title('Elektra Light Controller'); self.geometry('1200x800'); self.minsize(850,600)
         self.sequence_takeover=None; self.preset_flash={}; self.flash_keys={}; self.flash_serial=0; self.playback=None; self.play_status=None; self.flashes={}; self.dev_mode=False; self.data=load(); self.expanded_sections=set(); self.states={}; self.frames={u:bytearray(512) for u in range(1,9)}; self.selected=set(); self.monitor=None; self.monitor_window=None; self.external_monitor=None; self.external_universe=None; self.last=time.monotonic()
+        self.player_source=('manual','Manuelt lysoppsett','Ingen scene eller sekvens valgt')
+        self.player_card=None; self.player_cache={}
         self.api_server=None; self.api_error=''; self.api_status_cache=None; self.api_flash_cards={}
         try: self.api_config=load_config(API_CONFIG)
         except Exception as e:
             self.api_config=default_config(); self.api_error='Ugyldig API-konfigurasjon: '+str(e)
-        self.web_server=None; self.web_error=''; self.web_press_versions={}
+        self.web_server=None; self.web_error=''; self.web_press_versions={}; self.web_qr_prefill_supported=False
         try: self.web_config=load_web_config(WEB_CONFIG)
         except Exception as e:
             self.web_config=default_web_config(); self.web_error='Ugyldig webkonfigurasjon: '+str(e)
@@ -359,7 +445,7 @@ class App(ctk.CTk):
         for w in self.nav_items.winfo_children(): w.destroy()
         items=[('Lysstyring',self.control),('Scener',self.scenes_page),('Sekvenser',self.show_page)]
         if self.dev_mode:
-            items += [('Presets',self.presets_page),('Bevegelseseffekter',lambda:self.effects_page('Bevegelse')),('Lyseffekter',lambda:self.effects_page('Lys')),('Armaturer',self.fixtures),('Armaturmodeller',self.models),('Kanalstyring',self.channel_page),('DMX Monitor',self.monitor_page),('Innstillinger',self.settings)]
+            items += [('Presets',self.presets_page),('Bevegelseseffekter',lambda:self.effects_page('Bevegelse')),('Lyseffekter',lambda:self.effects_page('Lys')),('Armaturer',self.fixtures),('Armaturmodeller',self.models),('DMX-adresser',self.dmx_addresses),('Kanalstyring',self.channel_page),('DMX Monitor',self.monitor_page),('Innstillinger',self.settings)]
         for name,fn in items:
             self.btn(self.nav_items,name,fn,height=42,font=('Arial',15,'bold'),fg_color='#405f83',hover_color='#537ba5',border_width=1,border_color='#7894b5',anchor='w')
         self.btn(self.nav_items,'Deaktiver Dev-mode' if self.dev_mode else 'Aktiver Dev-mode',self.toggle_dev,height=34,font=('Arial',13,'bold'),fg_color='#826334' if self.dev_mode else '#344e6c')
@@ -419,15 +505,17 @@ class App(ctk.CTk):
         if getattr(self,"large_editor_buttons",False):
             kw.setdefault("height",40); kw.setdefault("font",("Arial",15))
         b=ctk.CTkButton(p,text=t,command=fn,**kw); b.pack(fill='x',padx=8,pady=4); return b
-    def page(self,title):
+    def page(self,title,scroll=True):
         self.stop_effect_test()
         self.current_page=title; self.channel_rows=[]
         self.play_status=None
-        self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur","Legg til WLED-armatur","Rediger WLED-armatur"); self.release_flashes(include_api=False); self.flash_keys={}; self.api_flash_cards={}; self.monitor=None; self.previews={}; self.control_refresh=[]; self.wled_card_updates=[]
+        self.large_editor_buttons=title in ("Armaturmodeller","Armaturer","Opprett armaturmodell","Rediger armaturmodell","Legg til armatur","Rediger armatur","Legg til WLED-armatur","Rediger WLED-armatur"); self.release_flashes(include_api=False); self.flash_keys={}; self.api_flash_cards={}; self.monitor=None; self.previews={}; self.control_refresh=[]; self.wled_card_updates=[]; self.preview_cache={}
         for w in self.body.winfo_children():
-            if w is getattr(self,"channel_cache",None): w.pack_forget()
+            if w is getattr(self,"channel_cache",None) or w is getattr(self,"control_cache",None) or w is self.player_card: w.pack_forget()
             else: w.destroy()
-        ctk.CTkLabel(self.body,text=title,font=('Arial',26,'bold')).pack(anchor='w',padx=20,pady=12)
+        ctk.CTkLabel(self.body,text=title,font=('Arial',26,'bold')).pack(anchor='w',padx=20,pady=(12,6))
+        if title in ('Lysstyring','Scener','Sekvenser'): self.show_player()
+        if not scroll: return
         p=ctk.CTkScrollableFrame(self.body); p.pack(fill='both',expand=True,padx=10,pady=10); self.scroll_page=p; return p
     def save(self,d,reset=True):
         if not self.dev_mode: raise PermissionError("Dev-mode kreves for å endre konfigurasjon")
@@ -439,6 +527,7 @@ class App(ctk.CTk):
         if reset:
             self.stop_sequence_takeover(); self.release_flashes(); self.stop_playback()
             self.states={k:v for k,v in self.states.items() if isinstance(k,str)}; self.selected.clear()
+            self.player_source=('manual','Manuelt lysoppsett','Armaturkonfigurasjon endret')
     def error(self,e): messagebox.showerror('Feil',str(e),parent=self)
     def entry(self,p,label,value=''):
         ctk.CTkLabel(p,text=label).pack(anchor='w',padx=8); e=ctk.CTkEntry(p); e.insert(0,str(value)); e.pack(fill='x',padx=8,pady=3); return e
@@ -789,8 +878,6 @@ class App(ctk.CTk):
             if self.sequence_takeover is None:
                 state=self.effective_wled_state(key,state)
             worker.publish(state)
-        if refresh:
-            for update in self.wled_card_updates: update()
 
     def effective_wled_state(self,key,state):
         # Exactly as DMX Flash: priority wins per parameter, then last press at equal priority.
@@ -807,7 +894,7 @@ class App(ctk.CTk):
         if device is None or self.wled_blocked(device,self.wled_workers[key].status()): return
         if key not in self.states or 'seg' not in self.states[key]: return
         self.stop_playback()
-        change(self.states[key])
+        change(self.states[key]); self.mark_player_manual()
 
     def wled_card(self,card,device):
         key=wled_key(device); worker=self.wled_workers[key]
@@ -815,8 +902,10 @@ class App(ctk.CTk):
         ctk.CTkLabel(card,text='WLED · '+device['host'],text_color='#a9bfd8',wraplength=245).pack(anchor='w',padx=12)
         status=ctk.CTkLabel(card,text='Kobler til …'); status.pack(anchor='w',padx=12)
         body=ctk.CTkFrame(card,fg_color='transparent'); body.pack(fill='x',padx=4,pady=(0,8))
-        selected=[None]; signature=[None]; status_cache=[None]
+        selected=[None]; signature=[None]; status_cache=[None]; bindings=[]
         def render():
+            # Only called for a different segment, identity or segment structure.
+            bindings.clear()
             for widget in body.winfo_children(): widget.destroy()
             state=self.states.get(key); info=worker.status()
             if self.wled_blocked(device,info):
@@ -828,12 +917,17 @@ class App(ctk.CTk):
                 return
             if state is None or 'seg' not in state:
                 ctk.CTkLabel(body,text='Venter på lysoppsett fra WLED',wraplength=240).pack(padx=8,pady=8); return
+            def current_state(): return self.states[key]
             def change(attr,val):
                 self.wled_change(key,lambda st:st.__setitem__(attr,val))
             def power():
-                change('on',not self.states[key]['on']); render()
-            self.btn(body,'WLED PÅ' if state['on'] else 'WLED AV',power,fg_color='#28734e' if state['on'] else '#344e6c')
-            self.slider(body,'Lysstyrke',1,255,state['bri'],lambda v:change('bri',v))
+                change('on',not current_state()['on'])
+            def power_style(button,value,on,off):
+                button.configure(text=on if value else off,fg_color='#28734e' if value else '#344e6c')
+            power_button=self.btn(body,'WLED',power)
+            self.watch_control(lambda:current_state()['on'],lambda v:power_style(power_button,v,'WLED PÅ','WLED AV'),bindings)
+            refresh=self.slider(body,'Lysstyrke',1,255,state['bri'],lambda v:change('bri',v))
+            bindings.append(lambda refresh=refresh:refresh(current_state()['bri']))
             segments={str(seg['id']):seg for seg in state['seg']}
             if not segments:
                 ctk.CTkLabel(body,text='Ingen aktive WLED-segmenter').pack(pady=4); return
@@ -847,45 +941,71 @@ class App(ctk.CTk):
                 menu.set(wled_segment_label(selected[0],info)); menu.pack(fill='x',padx=8,pady=3)
             else:
                 ctk.CTkLabel(body,text=wled_segment_label(selected[0],info)).pack(anchor='w',padx=8,pady=(3,2))
-            seg=segments[selected[0]]
+            sid=selected[0]
+            def current_segment():
+                return next((item for item in self.states.get(key,{}).get('seg',[]) if str(item['id'])==sid),None)
+            seg=segments[sid]
             def seg_change(attr,val):
                 def apply(st):
                     for item in st['seg']:
-                        if item['id']==seg['id']: item[attr]=val; break
+                        if str(item['id'])==sid: item[attr]=val; break
                 self.wled_change(key,apply)
             def seg_power():
-                seg_change('on',not seg['on']); render()
+                current=current_segment()
+                if current is not None: seg_change('on',not current['on'])
             if len(segments)>1:
-                self.btn(body,'Segment på' if seg['on'] else 'Segment av',seg_power,fg_color='#28734e' if seg['on'] else '#344e6c')
-                self.slider(body,'Segmentlysstyrke',1,255,seg['bri'],lambda v:seg_change('bri',v))
+                button=self.btn(body,'Segment',seg_power)
+                self.watch_control(lambda:current_segment()['on'],lambda v:power_style(button,v,'Segment på','Segment av'),bindings)
+                refresh=self.slider(body,'Segmentlysstyrke',1,255,seg['bri'],lambda v:seg_change('bri',v))
+                bindings.append(lambda refresh=refresh:refresh(current_segment()['bri']))
             def pick_color(slot):
-                colors=copy.deepcopy(seg['col']); rgb=colors[slot][:3]
+                current=current_segment()
+                if current is None: return
+                rgb=current['col'][slot][:3]
                 _,chosen=colorchooser.askcolor(color='#%02x%02x%02x'%tuple(rgb),parent=self,title='Velg WLED-farge')
                 if chosen:
+                    # A scene may have changed the state while the color dialog was open.
+                    current=current_segment()
+                    if current is None: return
+                    colors=copy.deepcopy(current['col'])
                     colors[slot]=[int(chosen[i:i+2],16) for i in (1,3,5)]+colors[slot][3:]
-                    seg_change('col',colors); render()
+                    seg_change('col',colors)
             def color_button(parent,slot,label):
-                rgb=seg['col'][slot][:3]; hexcolor='#%02x%02x%02x'%tuple(rgb)
-                self.btn(parent,label+' · '+hexcolor.upper(),lambda:pick_color(slot),fg_color=hexcolor,text_color='#101010' if sum(rgb)>480 else '#ffffff')
+                button=self.btn(parent,label,lambda:pick_color(slot))
+                def update_color(rgb):
+                    hexcolor='#%02x%02x%02x'%tuple(rgb)
+                    button.configure(text=label+' · '+hexcolor.upper(),fg_color=hexcolor,text_color='#101010' if sum(rgb)>480 else '#ffffff')
+                self.watch_control(lambda:tuple(current_segment()['col'][slot][:3]),update_color,bindings)
             color_button(body,0,'Farge')
             def selector(parent,label,attr,names):
                 opts={f'{j}: {n}':j for j,n in enumerate(names) if isinstance(n,str) and n not in ('RSVD','-','')}
                 if seg[attr] not in opts.values(): opts[f'{seg[attr]}: Lagret verdi']=seg[attr]
                 ctk.CTkLabel(parent,text=label).pack(anchor='w',padx=8)
-                opt=ctk.CTkOptionMenu(parent,values=list(opts),command=lambda v:seg_change(attr,opts[v])); opt.set(next(n for n,v in opts.items() if v==seg[attr])); opt.pack(fill='x',padx=8,pady=3)
+                opt=ctk.CTkOptionMenu(parent,values=list(opts),command=lambda v:seg_change(attr,opts[v])); opt.pack(fill='x',padx=8,pady=3)
+                def refresh():
+                    value=current_segment()[attr]
+                    if opts.get(opt.get())==value: return
+                    name=next((n for n,v in opts.items() if v==value),None)
+                    if name is None:
+                        name=f'{value}: Lagret verdi'; opts[name]=value; opt.configure(values=list(opts))
+                    if opt.get()!=name: opt.set(name)
+                bindings.append(refresh); refresh()
             selector(body,'Effekt','fx',info['effects'])
             extra=self.fold_section(body,('wled',key),'Effektinnstillinger')
-            self.slider(extra,'Hastighet',0,255,seg['sx'],lambda v:seg_change('sx',v))
-            self.slider(extra,'Intensitet',0,255,seg['ix'],lambda v:seg_change('ix',v))
+            for label,attr in [('Hastighet','sx'),('Intensitet','ix')]:
+                refresh=self.slider(extra,label,0,255,seg[attr],lambda v,attr=attr:seg_change(attr,v))
+                bindings.append(lambda refresh=refresh,attr=attr:refresh(current_segment()[attr]))
             selector(extra,'Fargepalett','pal',info['palettes'])
             color_button(extra,1,'Farge 2'); color_button(extra,2,'Farge 3')
         def update():
             info=worker.status(); value=(info['message'],self.wled_status_color(info))
             if value!=status_cache[0]:
                 status.configure(text=value[0],text_color=value[1]); status_cache[0]=value
-            st=self.states.get(key); sig=(self.wled_blocked(device,info),info.get('identity'),info.get('observed_mac'),None if st is None or 'seg' not in st else tuple(x['id'] for x in st['seg']),tuple(info['effects']),tuple(info['palettes']),tuple(sorted(info.get('segment_names',{}).items())))
+            st=self.states.get(key); sig=(self.wled_blocked(device,info),info.get('identity'),info.get('observed_mac'),None if st is None or 'seg' not in st else tuple(str(x['id']) for x in st['seg']),tuple(info['effects']),tuple(info['palettes']),tuple(sorted(info.get('segment_names',{}).items())))
             if sig!=signature[0]:
                 signature[0]=sig; render()
+            else:
+                for refresh in bindings: refresh()
         self.wled_card_updates.append(update); update()
 
     def add_wled_scene_states(self,scene,states,base=None):
@@ -950,7 +1070,30 @@ class App(ctk.CTk):
     def fixture_state(self,i):
         return self.states.setdefault(i,dict(values={},pattern='Statisk',pan=128,tilt=128,width=40,height=30,speed=.2,phase=0,active=False,random=(0,0),target=(0,0),elapsed=0))
     def control(self):
-        p=self.page('Lysstyring'); self.control_panel=p; self.previews={}
+        # Keep the scrollable panel and all its bindings alive across page changes.
+        # Only a structural/configuration change requires new widgets.
+        signature=(self.dev_mode, self.data['fixtures'], self.data['models'],
+                   self.data.get('model_groups',{}), self.data.get('wled_devices',[]),
+                   self.data.get('effects',{}))
+        panel=getattr(self,'control_panel',None)
+        reusable=panel is not None and panel.winfo_exists() and signature==getattr(self,'control_signature',None)
+        if reusable:
+            if getattr(self,'current_page',None)!='Lysstyring':
+                self.page('Lysstyring',scroll=False)
+                self.control_cache.pack(fill='both',expand=True,padx=10,pady=10)
+                self.scroll_page=panel
+                self.control_refresh,self.wled_card_updates,self.previews,self.preview_cache=self.cached_control_bindings
+            self.refresh_control_values()
+            for update in self.wled_card_updates: update()
+            self.update_player()
+            return
+        self.page('Lysstyring',scroll=False)
+        cache=getattr(self,'control_cache',None)
+        if cache is not None: cache.destroy()
+        p=ctk.CTkScrollableFrame(self.body); p.pack(fill='both',expand=True,padx=10,pady=10)
+        self.scroll_page=self.control_panel=p; self.control_cache=p._parent_frame
+        self.control_signature=copy.deepcopy(signature)
+        self.cached_control_bindings=(self.control_refresh,self.wled_card_updates,self.previews,self.preview_cache)
         if not self.data['fixtures'] and not self.data.get('wled_devices'):
             ctk.CTkLabel(p,text='Ingen armaturer lagt til ennå.').pack(pady=20)
             if self.dev_mode:
@@ -959,12 +1102,6 @@ class App(ctk.CTk):
             else: ctk.CTkLabel(p,text='Aktiver Dev-mode under Innstillinger for å legge til armaturer.').pack()
             return
         if self.dev_mode: self.btn(p,'+ Lagre som scene',self.save_scene,fg_color='#28734e')
-        bar=ctk.CTkFrame(p,fg_color='#20334B'); bar.pack(fill='x',pady=(0,12))
-        ctk.CTkLabel(bar,text='Alle armaturer',font=('Arial',18,'bold')).pack(anchor='w',padx=12,pady=8)
-        actions=ctk.CTkFrame(bar,fg_color='transparent'); actions.pack(fill='x',padx=8,pady=(0,8))
-        for text,fn,color in [('Stopp bevegelse',self.stop_all,'#405675')]:
-            ctk.CTkButton(actions,text=text,command=fn,fg_color=color).pack(side='left',expand=True,fill='x',padx=4)
-        opt=ctk.CTkOptionMenu(bar,values=PATTERNS,command=self.all_pattern); opt.set('Felles effekt'); opt.pack(fill='x',padx=12,pady=(0,10))
         grid=ctk.CTkFrame(p,fg_color='transparent'); grid.pack(fill='both',expand=True)
         cards=[]
         for i,f in enumerate(self.data['fixtures']):
@@ -1005,31 +1142,50 @@ class App(ctk.CTk):
         except Exception as e: return self.error(e)
         messagebox.showinfo('Scene lagret',f'{name} er tilgjengelig under Scener.',parent=self)
         self.scenes_page()
-    def activate_scene(self,name,show=True):
-        if show: self.stop_playback()
-        if name not in self.data['scenes']: return False
-        scene=self.data['scenes'][name]; new={}; skipped=[]
+    def scene_states(self,name,base=None):
+        """One scene-loading policy for direct activation and both sequence types."""
+        scene=self.data['scenes'].get(name)
+        if not isinstance(scene,dict):
+            raise ValueError('Scenen finnes ikke lenger. Velg en gyldig scene.')
+        if not (self.data['fixtures'] or self.data.get('wled_devices')):
+            raise ValueError('Ingen armaturer')
+        states={}
         for i,f in enumerate(self.data['fixtures']):
-            entry=scene.get(f['id'])
-            if not scene_model_compatible(entry,self.data['models'][f['model']]):
-                skipped.append(f['name']); continue
+            model=self.data['models'][f['model']]
+            if f['id'] not in scene:
+                # Explicit inactive zero state: no saved effect, raw override or
+                # channel default leaks through, including Pan/Tilt fine channels.
+                # Sliders also show zero for the missing fixture's DMX values.
+                states[i]=dict(values={j:0 for j in range(len(model))},
+                    pattern='Statisk',pan=0,tilt=0,width=40,height=30,speed=.2,
+                    phase=0,active=False,random=(0,0),target=(0,0),elapsed=0)
+                continue
+            entry=scene[f['id']]
+            if not scene_model_compatible(entry,model):
+                raise ValueError('Armaturmodellen til «'+f['name']+'» er endret. Oppdater scenen i Dev-mode.')
             st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}
             # Preserve the visible output of legacy scenes with light gating.
             if st.pop('on',True) is False:
-                for j,c in enumerate(self.data['models'][f['model']]):
+                for j,c in enumerate(model):
                     if c['role'] in ['Dimmer','Shutter','Rød','Grønn','Blå','Hvit']: st['values'][j]=c['off']
-            new[i]=st
-        try: self.add_wled_scene_states(scene,new,self.states)
+            states[i]=st
+        # Existing WLED behavior is intentionally unchanged: an omitted WLED
+        # device keeps its last requested state; only explicit WLED entries apply.
+        self.add_wled_scene_states(scene,states,base)
+        return states
+
+    def activate_scene(self,name,show=True):
+        try: new=self.scene_states(name,self.states)
         except Exception as e:
             if show: self.error(e)
             return False
         if not new:
             if show: self.error('Ingen kompatible armaturer i scenen')
             return False
-        if skipped and not show: return False
-        if skipped and not messagebox.askyesno('Endret armaturkonfigurasjon','Disse armaturene nullstilles fordi de ikke finnes i scenen eller modellen er endret:\n'+', '.join(skipped)+'\nFortsette?',parent=self): return
+        if show: self.stop_playback()
         self.states=new; self.frames={u:bytearray(512) for u in range(1,9)}
-        if show: self.scenes_page(); self.playback_message('Sist aktivert: '+name)
+        self.player_source=('scene',name,'')
+        if show: self.playback_message('Sist aktivert: '+name)
         return True
     def delete_scene(self,name):
         if not self.require_dev(): return
@@ -1049,8 +1205,6 @@ class App(ctk.CTk):
         try: status='Lagret: '+json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8'))['saved']
         except Exception: status='Ingen gyldig lagring ennå'
         self.snapshot_status=ctk.CTkLabel(self.body,text=status); self.snapshot_status.pack(before=p._parent_frame,anchor='w',padx=18)
-        self.scene_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en scene eller presetknapp.')); self.scene_status.pack(pady=8)
-        self.play_status=self.scene_status
         self.btn(p,'Til lysstyring',self.control)
         ctk.CTkLabel(p,text='Lagrede scener',font=('Arial',20,'bold')).pack(anchor='w',padx=8,pady=(12,4))
         if self.dev_mode: self.btn(p,'+ Lagre scene fra nåværende lysoppsett',self.save_scene,fg_color='#28734e')
@@ -1070,18 +1224,171 @@ class App(ctk.CTk):
             add_card=self.compact_grid(p)
             for i,b in presets: self.panel_button_card(add_card(),i,b)
         else: ctk.CTkLabel(p,text='Ingen preset-knapper ennå.').pack(anchor='w',padx=8,pady=6)
+    def mark_player_manual(self):
+        """A manual edit changes the base, not a running Takeover overlay."""
+        kind,name,_=getattr(self,'player_source',('manual','Manuelt lysoppsett',''))
+        if kind!='manual':
+            prefix={'scene':'Scene','preset':'Preset','snapshot':'Oppsett','blackout':'Blackout'}.get(kind,'')
+            self.player_source=('manual','Manuelt lysoppsett',('Endret etter '+prefix.lower()+': '+name) if prefix else 'Manuelt endret')
+        elif not getattr(self,'player_source',None) or self.player_source[2]=='Ingen scene eller sekvens valgt':
+            self.player_source=('manual','Manuelt lysoppsett','Manuelt endret')
+
+    @staticmethod
+    def player_time(seconds,precise=False):
+        if precise: return f'{max(0.,seconds):.1f} s'
+        n=max(0,int(seconds))
+        hours,rest=divmod(n,3600); minutes,sec=divmod(rest,60)
+        return f'{hours}:{minutes:02}:{sec:02}' if hours else f'{minutes:02}:{sec:02}'
+
+    def player_view(self,now=None):
+        """Create presentation state without touching DMX/WLED or Tk widgets."""
+        if now is None: now=time.monotonic()
+        base=getattr(self,'player_source',('manual','Manuelt lysoppsett','Ingen scene eller sekvens valgt'))
+        takeover=self.sequence_takeover
+        p=takeover if takeover is not None else self.playback
+        flash_names=[]
+        for flash in sorted(self.preset_flash.values(),key=lambda f:(f.get('level',0),f.get('serial',0)),reverse=True):
+            name=flash.get('display_name') or flash.get('api_name') or flash.get('preset_name') or 'Preset'
+            label=f"{name} (F{flash.get('level',0)})"
+            if label not in flash_names: flash_names.append(label)
+        if self.flashes: flash_names.append(f'{len(self.flashes)} kanal-Flash')
+        flash_line=''
+        if flash_names:
+            shown=', '.join(flash_names[:3])
+            if len(flash_names)>3: shown+=f' +{len(flash_names)-3}'
+            flash_line=('Flash holdt · blokkert av Takeover: ' if takeover is not None else 'Flash aktiv: ')+shown
+        if p is not None:
+            if takeover is not None:
+                steps=p.get('steps',[])
+                durations=[float(x[1]) for x in steps]
+                title=p.get('name','Takeover-sekvens')
+                loop=p.get('loop',False)
+            else:
+                b=p['button']; steps=b.get('steps',[])
+                durations=[float(x['seconds']) for x in steps]
+                title=b.get('name','Sekvens'); loop=b.get('loop',False)
+            count=len(steps); index=max(0,min(count,p.get('index',0)))
+            total=sum(durations)
+            if index:
+                step=steps[index-1]
+                if takeover is not None:
+                    step_kind='Preset' if 'preset' in step[2] else 'Scene'
+                    step_label=step[0]
+                else:
+                    step_kind='Preset' if 'preset' in step else 'Scene'
+                    step_label=p.get('step_label') or (self.data['presets'].get(step.get('preset'),{}).get('name','Ukjent preset') if step_kind=='Preset' else step.get('scene','Ukjent scene'))
+                seconds=durations[index-1]
+                remaining=max(0.,min(seconds,p['deadline']-now))
+                elapsed=sum(durations[:index-1])+seconds-remaining
+                detail=f'Trinn {index}/{count}  ·  {step_kind}: {step_label}'
+                timer=f'{self.player_time(elapsed,total<10)} / {self.player_time(total,total<10)}    ·    {self.player_time(remaining,True) if seconds<10 else self.player_time(math.ceil(remaining))} igjen av trinn'
+            else:
+                elapsed=0.; detail='Klargjør første trinn …'; timer=f'{self.player_time(0,total<10)} / {self.player_time(total,total<10)}'
+            source='Web' if p.get('api_web') else 'API' if p.get('api_run_id') else 'Lokalt'
+            mode=('TAKEOVER-SEKVENS' if takeover is not None else 'SPILLER SEKVENS')+(' · LOOP' if loop else '')+' · '+source
+            under=''
+            if takeover is not None:
+                if self.playback is not None: under='I bakgrunnen: '+self.playback['button'].get('name','Sekvens')
+                else: under='Underliggende oppsett: '+base[1]
+            return dict(mode=mode,title=title,detail=detail,timer=timer,progress=max(0.,min(1.,elapsed/total)) if total>0 else 0.,
+                        accent='#ff8a8a' if takeover is not None else '#80d6a3',
+                        border='#c94a4a' if takeover is not None else '#3e836b',
+                        stop='Stopp takeover' if takeover is not None else 'Stopp sekvens',
+                        under=under,flash=flash_line)
+        kind,title,detail=base
+        mode={'scene':'AKTIV SCENE','preset':'SIST AKTIVERTE PRESET','snapshot':'GJENOPPRETTET OPPSETT','blackout':'BLACKOUT','manual':'MANUELL STYRING'}.get(kind,'LYSSTYRING')
+        return dict(mode=mode,title=title,detail=detail,timer='',progress=None,
+                    accent='#ff8a8a' if kind=='blackout' else '#80d6a3' if kind in ('scene','preset','snapshot') else '#a9bfd8',
+                    border='#58383e' if kind=='blackout' else '#405f83',stop='',under='',flash=flash_line)
+
+    def stop_player(self):
+        # Stop the visible sequence; a Takeover releases its background unchanged.
+        if self.sequence_takeover is not None: self.stop_sequence_takeover()
+        else: self.stop_playback(restore=True)
+        self.update_player()
+
+    def show_player(self):
+        # Shared, fixed player outside the scrolling armature/scene/sequence content.
+        # Reuse the actual widget during navigation between pages.
+        if self.player_card is None:
+            card=ctk.CTkFrame(self.body,fg_color='#20334B',corner_radius=12,border_width=1,border_color='#405f83')
+            self.player_card=card; self.player_cache={}
+            row=ctk.CTkFrame(card,fg_color='transparent'); row.pack(fill='x',padx=14,pady=(10,2))
+            row.grid_columnconfigure(0,weight=1)
+            names=ctk.CTkFrame(row,fg_color='transparent'); names.grid(row=0,column=0,sticky='ew')
+            self.player_mode=ctk.CTkLabel(names,text='',font=('Arial',11,'bold'),anchor='w',text_color='#a9bfd8'); self.player_mode.pack(fill='x')
+            self.player_title=ctk.CTkLabel(names,text='',font=('Arial',23,'bold'),anchor='w',justify='left'); self.player_title.pack(fill='x')
+            self.player_stop_btn=ctk.CTkButton(row,text='Stopp sekvens',command=self.stop_player,width=134,height=38,fg_color='#a83232',hover_color='#872727')
+            self.player_stop_btn.grid(row=0,column=1,padx=(10,0))
+            self.player_detail=ctk.CTkLabel(card,text='',font=('Arial',13),anchor='w',justify='left',text_color='#deebf8'); self.player_detail.pack(fill='x',padx=14,pady=(0,4))
+            self.player_progress_box=ctk.CTkFrame(card,fg_color='transparent')
+            self.player_progress=ctk.CTkProgressBar(self.player_progress_box,height=8,progress_color='#80d6a3',fg_color='#152437'); self.player_progress.pack(fill='x')
+            self.player_timer=ctk.CTkLabel(self.player_progress_box,text='',font=('Arial',12),anchor='w',text_color='#a9bfd8'); self.player_timer.pack(fill='x',pady=(2,0))
+            self.player_under=ctk.CTkLabel(card,text='',font=('Arial',12),anchor='w',justify='left',text_color='#a9bfd8')
+            self.player_flash=ctk.CTkLabel(card,text='',font=('Arial',12,'bold'),anchor='w',justify='left',text_color='#ffdb9c')
+            # Keep labels readable even at the minimum window width.
+            footer=ctk.CTkFrame(card,height=7,fg_color='transparent'); footer.pack(fill='x')
+            self.player_footer=footer
+            def wrap(event):
+                width=max(150,event.width-32)
+                self.player_title.configure(wraplength=max(130,width-150))
+                for w in (self.player_detail,self.player_under,self.player_flash): w.configure(wraplength=width)
+            card.bind('<Configure>',wrap,add='+')
+        self.player_card.pack(fill='x',padx=10,pady=(2,4))
+        self.update_player()
+
+    def update_player(self):
+        card=getattr(self,'player_card',None)
+        if card is None or not card.winfo_exists() or not card.winfo_manager(): return
+        view=self.player_view()
+        cache=self.player_cache
+        def text(key,widget):
+            if cache.get(key)!=view[key]:
+                widget.configure(text=view[key]); cache[key]=view[key]
+        def option(key,widget,option):
+            if cache.get(key)!=view[key]:
+                widget.configure(**{option:view[key]}); cache[key]=view[key]
+        text('mode',self.player_mode); text('title',self.player_title); text('detail',self.player_detail); text('timer',self.player_timer)
+        if view['detail']:
+            if not self.player_detail.winfo_manager():
+                anchor=next((w for w in (self.player_progress_box,self.player_under,self.player_flash) if w.winfo_manager()),self.player_footer)
+                self.player_detail.pack(fill='x',padx=14,pady=(0,4),before=anchor)
+        elif self.player_detail.winfo_manager(): self.player_detail.pack_forget()
+        option('accent',self.player_mode,'text_color'); option('border',card,'border_color')
+        if view['stop']:
+            text('stop',self.player_stop_btn)
+            if not self.player_stop_btn.winfo_manager(): self.player_stop_btn.grid(row=0,column=1,padx=(10,0))
+        elif self.player_stop_btn.winfo_manager(): self.player_stop_btn.grid_remove()
+        if view['progress'] is not None:
+            if not self.player_progress_box.winfo_manager():
+                anchor=next((w for w in (self.player_under,self.player_flash) if w.winfo_manager()),self.player_footer)
+                self.player_progress_box.pack(fill='x',padx=14,pady=(3,2),before=anchor)
+            if cache.get('progress_color')!=view['accent']:
+                self.player_progress.configure(progress_color=view['accent']); cache['progress_color']=view['accent']
+            progress=round(view['progress'],3)
+            if cache.get('progress')!=progress:
+                self.player_progress.set(progress); cache['progress']=progress
+        elif self.player_progress_box.winfo_manager():
+            self.player_progress_box.pack_forget(); cache.pop('progress',None)
+        for key,widget in [('under',self.player_under),('flash',self.player_flash)]:
+            text(key,widget)
+            if view[key]:
+                if not widget.winfo_manager():
+                    anchor=self.player_flash if key=='under' and self.player_flash.winfo_manager() else self.player_footer
+                    widget.pack(fill='x',padx=14,pady=(0,2),before=anchor)
+            elif widget.winfo_manager(): widget.pack_forget()
+
     def playback_message(self,text):
         self.playback_text=text
-        if self.play_status is not None and self.play_status.winfo_exists():
-            self.play_status.configure(text=text)
+        self.update_player()
     def stop_playback(self,restore=False,message=None):
         p=self.playback
         if p is None: return
         self.playback=None
         if restore:
             self.states=copy.deepcopy(p['previous_states'])
+            self.player_source=copy.deepcopy(p.get('previous_player_source',('manual','Manuelt lysoppsett','Tidligere oppsett gjenopprettet')))
             self.playback_message(message or 'Stoppet – tidligere oppsett gjenopprettet')
-            if self.current_page=='Lysstyring': self.control()
         else:
             self.playback_message(message or 'Stoppet – siste scene beholdes')
     def save_show_snapshot(self):
@@ -1115,12 +1422,11 @@ class App(ctk.CTk):
         except Exception as e: return self.error(e)
         self.stop_playback()
         self.states=new; self.frames={u:bytearray(512) for u in range(1,9)}
+        self.player_source=('snapshot','Lagret oppsett','Gjenopprettet fra '+str(snapshot.get('saved','lagring')))
         self.playback_message('Lagret oppsett gjenopprettet')
 
     def show_page(self):
         p=self.page('Sekvenser')
-        self.play_status=ctk.CTkLabel(p,text=getattr(self,'playback_text','Velg en sekvens')); self.play_status.pack(pady=8)
-        self.btn(p,'Stopp sekvens',self.stop_show_sequences,fg_color='#a83232')
         if self.dev_mode: self.btn(p,'+ Ny sekvens (scene/preset)',self.show_editor)
         sequences=[(i,b) for i,b in enumerate(self.data['show_buttons']) if 'preset' not in b]
         if sequences:
@@ -1138,7 +1444,7 @@ class App(ctk.CTk):
             level=max(0,min(4,int(b.get('takeover',0))))
             key=str(len(self.flash_keys)+1) if len(self.flash_keys)<9 else None
             button=self.btn(card,b['name'][:16]+f' · F{level}',lambda:None,width=190,height=55,font=('Arial',15,'bold'),fg_color=b.get('color','#344e6c'))
-            args=(b['preset'],button,b.get('color','#344e6c'),level)
+            args=(b['preset'],button,b.get('color','#344e6c'),level,False,b['name'])
             if (b.get('api_enabled') or b.get('web_enabled')) and isinstance(b.get('api_name'),str): self.api_flash_cards[b['api_name'].casefold()]=(button,b.get('color','#344e6c'))
             if key:
                 self.flash_keys[key]=args
@@ -1207,50 +1513,57 @@ class App(ctk.CTk):
         self.stop_playback(restore=True); self.stop_sequence_takeover()
 
     def stop_sequence_takeover(self):
+        was_active=self.sequence_takeover is not None
         self.sequence_takeover=None
         self.takeover_border.configure(fg_color='transparent')
         self.takeover_status.pack_forget()
         self.takeover_stop.pack_forget()
+        if was_active: self.update_player()
 
-    def check_wled_sequence_restore(self,b):
-        # A sequence must have an observed base state to restore each targeted WLED armature.
-        for step in b.get('steps',[]):
-            if 'preset' in step:
-                self.resolve_preset_targets(self.data['presets'][step['preset']])
-                continue
-            scene=self.data['scenes'].get(step.get('scene'),{})
-            for device in self.data.get('wled_devices',[]):
-                if device['id'] in scene and 'seg' not in self.states.get(wled_key(device),{}):
-                    raise ValueError('Koble til '+device['name']+' før sekvensen startes, slik at tidligere lysoppsett kan gjenopprettes.')
+    def prepare_sequence_steps(self,b,takeover=False):
+        """Both sequence types validate the same scene-loading policy."""
+        if not b.get('steps') or not (self.data['fixtures'] or self.data.get('wled_devices')):
+            raise ValueError('Ingen trinn eller armaturer')
+        prepared=[]
+        for number,step in enumerate(b['steps'],1):
+            label='Ukjent trinn'
+            try:
+                if not isinstance(step,dict): raise ValueError('Ugyldig sekvenstrinn')
+                try: seconds=float(step.get('seconds'))
+                except (TypeError,ValueError): raise ValueError('Ugyldig trinnvarighet') from None
+                if not math.isfinite(seconds) or not .1<=seconds<=86400:
+                    raise ValueError('Varigheten må være 0,1–86400 sekunder')
+                if 'preset' in step:
+                    label='Preset'
+                    item=self.data['presets'].get(step['preset'])
+                    if not isinstance(item,dict):
+                        raise ValueError('Presetet finnes ikke lenger. Rediger sekvensen og velg et gyldig preset.')
+                    label='Preset: '+item.get('name','Ukjent')
+                    self.resolve_preset_targets(item)
+                    prepared.append((item['name'],seconds,{'preset':copy.deepcopy(item)}))
+                    continue
+                name=step.get('scene')
+                label='Scene: '+str(name or 'Ikke valgt')
+                scene=self.data['scenes'].get(name)
+                if not isinstance(scene,dict):
+                    raise ValueError('Scenen finnes ikke lenger. Rediger sekvensen og velg en gyldig scene.')
+                for device in self.data.get('wled_devices',[]):
+                    if device['id'] in scene and 'seg' not in self.states.get(wled_key(device),{}):
+                        raise ValueError('Koble til '+device['name']+' før sekvensen startes, slik at tidligere lysoppsett kan gjenopprettes.')
+                states=self.scene_states(name)
+                if not states and not any(wled_key(device) in self.states for device in self.data.get('wled_devices',[])):
+                    raise ValueError('Scenen inneholder ingen tilgjengelige armaturer. Oppdater scenen i Dev-mode.')
+                prepared.append((name,seconds,states))
+            except (KeyError,TypeError,ValueError) as e:
+                detail=str(e) if not isinstance(e,KeyError) else 'Lagrede scenedata eller presetdata mangler nødvendige felter. Oppdater trinnet i Dev-mode.'
+                raise ValueError(f'Trinn {number} ({label}): {detail}') from e
+        return prepared
 
     def start_sequence_takeover(self,b,raise_errors=False):
         self.stop_effect_test()
         # Freeze scene definitions, not the underlying manual state.
         try:
-            self.check_wled_sequence_restore(b)
-            steps=[]
-            for step in b['steps']:
-                if 'preset' in step:
-                    item=self.data['presets'][step['preset']]
-                    self.resolve_preset_targets(item)
-                    seconds=float(step['seconds'])
-                    if not math.isfinite(seconds) or seconds<=0: raise ValueError('Ugyldig varighet')
-                    steps.append((item['name'],seconds,{'preset':copy.deepcopy(item)})); continue
-                scene=self.data['scenes'][step['scene']]; states={}
-                for i,f in enumerate(self.data['fixtures']):
-                    entry=scene[f['id']]
-                    if not scene_model_compatible(entry,self.data['models'][f['model']]):
-                        raise ValueError('Inkompatibel armaturmodell: '+f['name'])
-                    st=copy.deepcopy(entry['state']); st['values']={int(k):v for k,v in st['values'].items()}
-                    if st.pop('on',True) is False:
-                        for j,c in enumerate(self.data['models'][f['model']]):
-                            if c['role'] in ['Dimmer','Shutter','Rød','Grønn','Blå','Hvit']: st['values'][j]=c['off']
-                    states[i]=st
-                seconds=float(step['seconds'])
-                if not math.isfinite(seconds) or seconds<=0: raise ValueError('Ugyldig varighet')
-                self.add_wled_scene_states(scene,states)
-                steps.append((step['scene'],seconds,states))
-            if not steps or (not self.data['fixtures'] and not self.data.get('wled_devices')): raise ValueError('Ingen scener eller armaturer')
+            steps=self.prepare_sequence_steps(b,takeover=True)
         except Exception as e:
             if raise_errors: raise ValueError('Takeover kan ikke startes: '+str(e)) from e
             return self.error('Takeover kan ikke startes: '+str(e))
@@ -1283,12 +1596,11 @@ class App(ctk.CTk):
     def start_playback(self,b,raise_errors=False):
         if b.get('sequence_takeover', b.get('scene_takeover', False)): return self.start_sequence_takeover(b,raise_errors)
         try:
-            if not b.get('steps'): raise ValueError('Knappen mangler scener. Rediger knappen først.')
-            self.check_wled_sequence_restore(b)
+            self.prepare_sequence_steps(b,takeover=False)
         except Exception as e:
             if raise_errors: raise
             return self.error(e)
-        self.stop_playback(restore=True); self.playback=dict(button=copy.deepcopy(b),index=0,deadline=0,previous_states=copy.deepcopy(self.states)); self.advance_playback()
+        self.stop_playback(restore=True); self.playback=dict(button=copy.deepcopy(b),index=0,deadline=0,previous_states=copy.deepcopy(self.states),previous_player_source=copy.deepcopy(getattr(self,'player_source',('manual','Manuelt lysoppsett','')))); self.advance_playback()
         return self.playback is not None
     def advance_playback(self):
         p=self.playback
@@ -1308,8 +1620,7 @@ class App(ctk.CTk):
             label=step['scene']; ok=self.activate_scene(label,show=False)
         if not ok:
             self.stop_playback(restore=True,message='Stoppet: inkompatibelt eller manglende trinn '+label+' – tidligere oppsett gjenopprettet'); return
-        p['index']=i+1; p['deadline']=time.monotonic()+step['seconds']; self.playback_message(f"{b['name']} · {i+1}/{len(steps)} · {label}")
-        if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
+        p['index']=i+1; p['deadline']=time.monotonic()+step['seconds']; p['step_label']=label; self.playback_message(f"{b['name']} · {i+1}/{len(steps)} · {label}")
 
     def effect_options(self,model,kind,current=None):
         opts={'Ingen custom-effekt':None}
@@ -1598,7 +1909,7 @@ class App(ctk.CTk):
         return j,enabled,w,fields,points,inv
 
     def select_effect(self,i,key,e):
-        self.stop_playback(); st=self.fixture_state(i); st[key]=copy.deepcopy(e); st[key+'_time']=0
+        self.stop_playback(); st=self.fixture_state(i); st[key]=copy.deepcopy(e); st[key+'_time']=0; self.mark_player_manual()
 
     def presets_page(self):
         if not self.require_dev(): return
@@ -1792,7 +2103,7 @@ class App(ctk.CTk):
                 i,f=fixtures[fid]; dmx_targets[i]=target
         return dmx_targets,wled_targets
 
-    def start_preset_flash(self,source,ident,button,color,level,raise_errors=False):
+    def start_preset_flash(self,source,ident,button,color,level,raise_errors=False,display_name=None):
         if source in self.preset_flash: return True
         try:
             item=self.data['presets'].get(ident)
@@ -1802,7 +2113,7 @@ class App(ctk.CTk):
             if raise_errors: raise
             return self.error(e)
         self.flash_serial+=1
-        self.preset_flash[source]=dict(targets=copy.deepcopy(targets),wled_targets=copy.deepcopy(wled_targets),button=button,color=color,level=level,serial=self.flash_serial,motion={})
+        self.preset_flash[source]=dict(preset_name=item['name'],display_name=display_name,targets=copy.deepcopy(targets),wled_targets=copy.deepcopy(wled_targets),button=button,color=color,level=level,serial=self.flash_serial,motion={})
         if button is not None and button.winfo_exists(): button.configure(fg_color='#28734e')
         return True
 
@@ -1863,9 +2174,9 @@ class App(ctk.CTk):
             if raise_errors: raise
             if show: self.error(e)
             return False
+        self.player_source=('preset',item['name'],'Valgte presetkanaler aktivert')
         if show:
             self.playback_message('Preset aktivert: '+item['name'])
-            if getattr(self,'control_panel',None) is not None and self.control_panel.winfo_exists(): self.control()
         return True
 
     def apply_preset_states(self,item,states):
@@ -1921,6 +2232,24 @@ class App(ctk.CTk):
                 d=copy.deepcopy(self.data); d['show_buttons'].pop(index); self.save(d,reset=False); self.scenes_page()
             self.btn(p,'Slett knapp',delete,fg_color='#a83232')
 
+    def watch_control(self,read,write,bindings=None,ready=None):
+        # Read from the current state, not the dict that existed when the card was built.
+        # Programmatic widget setters never invoke their user commands.
+        cache=[object()]
+        def refresh():
+            value=read()
+            if value==cache[0] or (ready is not None and not ready()): return
+            write(value)
+            cache[0]=copy.deepcopy(value)
+        (self.control_refresh if bindings is None else bindings).append(refresh)
+        refresh()
+        return refresh
+
+    def refresh_control_values(self):
+        if self.current_page!='Lysstyring': return
+        for refresh in self.control_refresh: refresh()
+        self.update_previews()
+
     def head_card(self,p,i,f):
         s=self.fixture_state(i)
         ctk.CTkLabel(p,text=f['name'],font=('Arial',22,'bold')).pack(anchor='w',padx=14,pady=(12,0))
@@ -1929,10 +2258,30 @@ class App(ctk.CTk):
         self.previews[i]=(None,status)
         model=self.data['models'][f['model']]; items={k:(label,default) for k,label,default in display_items(model)}
         for kind,key in EFFECT_KEYS.items():
-            opts=self.effect_options(model,kind,s.get(key))
-            if len(opts)>1:
-                ctk.CTkLabel(p,text=kind+'seffekt').pack(anchor='w',padx=8)
-                menu=ctk.CTkOptionMenu(p,values=list(opts),command=lambda v,key=key,opts=opts:self.select_effect(i,key,opts[v])); menu.set(next((n for n,e in opts.items() if e==s.get(key)),next(iter(opts)))); menu.pack(fill='x',padx=8,pady=4)
+            # An effect stored in a scene may no longer be in the effect library.
+            # Reserve an anchor so this menu can appear/disappear without rebuilding the card.
+            anchor=ctk.CTkFrame(p,height=1,fg_color='transparent'); anchor.pack(fill='x')
+            row=ctk.CTkFrame(p,fg_color='transparent')
+            ctk.CTkLabel(row,text=kind+'seffekt').pack(anchor='w',padx=8)
+            opts={}
+            menu=ctk.CTkOptionMenu(row,values=['Ingen custom-effekt'],command=lambda v,key=key,opts=opts:self.select_effect(i,key,opts[v])); menu.pack(fill='x',padx=8,pady=4)
+            def refresh_effect(current,kind=kind,opts=opts,menu=menu,row=row,anchor=anchor):
+                new=self.effect_options(model,kind,current)
+                if list(new)!=list(opts): menu.configure(values=list(new))
+                opts.clear(); opts.update(new)
+                label=next((n for n,e in opts.items() if e==current),next(iter(opts)))
+                if menu.get()!=label: menu.set(label)
+                if len(opts)>1:
+                    if not row.winfo_manager(): row.pack(fill='x',before=anchor)
+                elif row.winfo_manager(): row.pack_forget()
+            refresh_selection=self.watch_control(lambda key=key:self.fixture_state(i).get(key),refresh_effect)
+            def sync_selection(key=key,refresh_selection=refresh_selection,opts=opts,menu=menu):
+                refresh_selection()
+                current=self.fixture_state(i).get(key)
+                if opts.get(menu.get())!=current:
+                    label=next((n for n,e in opts.items() if e==current),next(iter(opts)))
+                    if menu.get()!=label: menu.set(label)
+            self.control_refresh[-1]=sync_selection
         order=[k for k in f.get('display_order',[]) if k in items]; order += [k for k in items if k not in order]
         params={k:(label,lo,hi) for k,label,lo,hi in PARAMS}
         def draw(parent,k):
@@ -1940,12 +2289,14 @@ class App(ctk.CTk):
                 canvas=tk.Canvas(parent,width=235,height=80,bg='#142235',highlightthickness=0); canvas.pack(fill='x',padx=12,pady=4); self.previews[i]=(canvas,status)
             elif k=='pattern':
                 menu=ctk.CTkOptionMenu(parent,values=patterns(model),command=lambda v:self.head_param(i,'pattern',v)); menu.set(s['pattern']); menu.pack(fill='x',padx=12,pady=4)
+                self.control_refresh.append(lambda:menu.set(v) if menu.get()!=(v:=self.fixture_state(i)['pattern']) else None)
             elif k in params:
                 label,lo,hi=params[k]
                 if k in ('pan','tilt') and any(c['role']==k.capitalize()+' Fine' for c in model):
                     self.precision_slider(parent,i,k,label,s[k])
                 else:
-                    self.slider(parent,label,lo,hi,s[k],lambda v,k=k:self.head_param(i,k,v))
+                    refresh=self.slider(parent,label,lo,hi,s[k],lambda v,k=k:self.head_param(i,k,v))
+                    self.control_refresh.append(lambda k=k,refresh=refresh:refresh(self.fixture_state(i)[k]))
             else:
                 j=int(k.split(':')[0]); ident=k.split(':',1)[1] if ':' in k else 'legacy'; ctrl=next(x for x in controls(model[j]) if x['id']==ident); self.channel_control(parent,i,j,{**model[j],**ctrl},items[k][0])
         folded=[]; grouped={}; groups=self.data.get('model_groups',{}).get(f['model'],[])
@@ -1966,16 +2317,19 @@ class App(ctk.CTk):
             for k in keys: draw(body,k)
         ctk.CTkLabel(p,text='',height=4).pack()
     def channel_control(self,p,i,j,c,label):
-        mode=c.get('control','Slider'); st=self.fixture_state(i); value=st['values'].get(j,next((x['button_off'] for x in controls(c) if x.get('control')=='Toggle'),c['off'])); name=c.get('label') or label
+        mode=c.get('control','Slider'); name=c.get('label') or label
+        fixture=self.data['fixtures'][i]; channel=self.data['models'][fixture['model']][j]
+        default=next((x['button_off'] for x in controls(channel) if x.get('control')=='Toggle'),channel['off'])
+        def get_value(): return self.fixture_state(i)['values'].get(j,default)
+        value=get_value()
         if mode=='Skjult': return
         if mode in ('Toggle','Verdi'):
-            def refresh():
-                active=self.fixture_state(i)['values'].get(j,c['button_off'])==c['button_on']
-                b.configure(text=name+(' – PÅ' if active else ' – AV') if mode=='Toggle' else name+(' ✓' if active else ''),fg_color='#28734e' if active else c.get('color','#344e6c'))
+            def active(): return get_value()==c['button_on']
+            def draw(on):
+                b.configure(text=name+(' – PÅ' if on else ' – AV') if mode=='Toggle' else name+(' ✓' if on else ''),fg_color='#28734e' if on else c.get('color','#344e6c'))
             def toggle():
-                active=self.fixture_state(i)['values'].get(j,c['button_off'])==c['button_on']
-                self.set_channel(i,j,c['button_off'] if active and mode=='Toggle' else c['button_on']); refresh()
-            b=self.btn(p,name,toggle); self.control_refresh.append(refresh); refresh(); return
+                self.set_channel(i,j,c['button_off'] if active() and mode=='Toggle' else c['button_on']); refresh()
+            b=self.btn(p,name,toggle); refresh=self.watch_control(active,draw); return
         if mode=='Flash':
             b=self.btn(p,name+' · FLASH',lambda:None,fg_color='#344e6c')
             def press(event):
@@ -1991,18 +2345,32 @@ class App(ctk.CTk):
             for child in b.winfo_children(): bind_press(child)
             return
         if mode=='Slider':
-            refresh=self.slider(p,name,c['min'],c['max'],value,lambda v:self.set_channel(i,j,v)); self.control_refresh.append(lambda:refresh(self.fixture_state(i)['values'].get(j,c['off']))); return
+            refresh=self.slider(p,name,c['min'],c['max'],value,lambda v:self.set_channel(i,j,v)); self.control_refresh.append(lambda:refresh(get_value())); return
         if mode=='Tallfelt':
             e=self.entry(p,name,value)
+            def display(v):
+                if e.get()!=str(v): e.delete(0,'end'); e.insert(0,str(v))
+            # Do not overwrite a number the user is in the middle of typing.
+            def ready():
+                focus=self.focus_get()
+                return focus is not e and not str(focus).startswith(str(e)+'.')
             def commit(event=None):
-                try: self.set_channel(i,j,max(c['min'],min(c['max'],int(e.get()))))
+                try:
+                    v=max(c['min'],min(c['max'],int(e.get())))
+                    self.set_channel(i,j,v); display(v)
                 except ValueError: self.error('Skriv inn et heltall')
             e.bind('<Return>',commit); self.btn(p,'Sett verdi',commit)
+            self.watch_control(get_value,display,ready=ready)
             return
         choices=parse_choices(c.get('choices',''))
         if choices:
             opt=ctk.CTkOptionMenu(p,values=list(choices),command=lambda v:self.set_channel(i,j,choices[v])); opt.set(next((n for n,v in choices.items() if v==value),'Velg verdi')); opt.pack(fill='x',padx=8,pady=4)
-            self.control_refresh.append(lambda:opt.set(next((n for n,v in choices.items() if v==self.fixture_state(i)['values'].get(j,c['off'])), 'Velg verdi')))
+            def refresh_choice():
+                value=get_value()
+                if choices.get(opt.get())==value: return
+                label=next((n for n,nv in choices.items() if nv==value),'Velg verdi')
+                if opt.get()!=label: opt.set(label)
+            self.control_refresh.append(refresh_choice)
     def release_flashes(self,event=None,include_api=True):
         if event is not None: self.release_preset_flash('mouse')
         elif include_api: self.release_preset_flash()
@@ -2011,7 +2379,7 @@ class App(ctk.CTk):
                 if not source.startswith('api:'): self.release_preset_flash(source)
         for (i,j),(_,release,b) in list(self.flashes.items()):
             if release is not None:
-                st=self.fixture_state(i); st['active']=True; st['values'][j]=round(release)
+                st=self.fixture_state(i); st['active']=True; st['values'][j]=round(release); self.mark_player_manual()
             if b.winfo_exists(): b.configure(fg_color='#344e6c')
         self.flashes.clear()
     def check_flash_focus(self,event=None):
@@ -2036,24 +2404,31 @@ class App(ctk.CTk):
         button.pack(fill='x',padx=4,pady=4); refresh()
         return body
     def choose_channel(self,i,j,v):
-        self.set_channel(i,j,v); self.control()
+        self.set_channel(i,j,v)
     def head_param(self,i,k,v):
         self.stop_playback()
-        s=self.fixture_state(i); s[k]=v; s['active']=True
+        s=self.fixture_state(i); s[k]=v; s['active']=True; self.mark_player_manual()
         if k=='pattern': s['movement_effect']=None
     def all_pattern(self,v):
         for i,f in enumerate(self.data['fixtures']):
             if v in patterns(self.data['models'][f['model']]): self.head_param(i,'pattern',v)
-        self.control()
     def stop_all(self):self.all_pattern('Statisk')
     def update_previews(self):
         for i,(canvas,status) in getattr(self,'previews',{}).items():
-            s=self.fixture_state(i); status.configure(text=s['pattern'])
+            s=self.fixture_state(i); cache=self.preview_cache.setdefault(i,{})
+            if cache.get('pattern')!=s['pattern']:
+                status.configure(text=s['pattern']); cache['pattern']=s['pattern']
             if canvas is None: continue
-            w=max(1,canvas.winfo_width()); h=max(1,canvas.winfo_height()); canvas.delete('all')
-            canvas.create_line(w/2,8,w/2,h-8,fill='#405675'); canvas.create_line(8,h/2,w-8,h/2,fill='#405675')
-            x,y=s.get('position',(0,0)); x=8+x/255*max(0,w-16); y=8+y/255*max(0,h-16)
-            canvas.create_oval(x-5,y-5,x+5,y+5,fill='#73b7ff',outline='')
+            w=max(1,canvas.winfo_width()); h=max(1,canvas.winfo_height())
+            x,y=s.get('position',(0,0)); x=round(8+x/255*max(0,w-16),1); y=round(8+y/255*max(0,h-16),1)
+            geometry=(w,h)
+            if cache.get('geometry')!=geometry:
+                canvas.delete('all')
+                canvas.create_line(w/2,8,w/2,h-8,fill='#405675'); canvas.create_line(8,h/2,w-8,h/2,fill='#405675')
+                cache['dot']=canvas.create_oval(x-5,y-5,x+5,y+5,fill='#73b7ff',outline='')
+                cache['geometry']=geometry; cache['position']=(x,y)
+            elif cache.get('position')!=(x,y):
+                canvas.coords(cache['dot'],x-5,y-5,x+5,y+5); cache['position']=(x,y)
     def scroll_slider_wheel(self,event):
         # Run before the slider's own widget/class bindings, and stop propagation.
         canvas=self.scroll_page._parent_canvas
@@ -2070,21 +2445,22 @@ class App(ctk.CTk):
         for child in widget.winfo_children(): self.protect_slider_wheel(child)
     def precision_slider(self,p,i,k,label,value):
         # Store the complete 16-bit centre on the existing 0–255 scale.
-        q=max(0,min(65535,round(float(value)*257)))
-        coarse,fine=divmod(q,256)
-        current=[coarse,fine]
-        def commit():
-            self.head_param(i,k,(current[0]*256+current[1])/257)
+        def parts(v): return divmod(max(0,min(65535,round(float(v)*257))),256)
+        coarse,fine=parts(value)
+        def commit(a,b): self.head_param(i,k,(a*256+b)/257)
         def coarse_change(v):
-            current[0]=int(v); commit()
+            _,b=parts(self.fixture_state(i)[k]); commit(int(v),b)
         def fine_change(v):
-            current[1]=int(v); commit()
-        self.slider(p,label,0,255,coarse,coarse_change)
-        refresh=self.slider(p,k.capitalize()+' – finjustering',0,255,fine,fine_change)
+            a,_=parts(self.fixture_state(i)[k]); commit(a,int(v))
+        refresh_coarse=self.slider(p,label,0,255,coarse,coarse_change)
+        refresh_fine=self.slider(p,k.capitalize()+' – finjustering',0,255,fine,fine_change)
+        def refresh(v):
+            a,b=parts(v); refresh_coarse(a); refresh_fine(b)
+        self.control_refresh.append(lambda:refresh(self.fixture_state(i)[k]))
         row=ctk.CTkFrame(p,fg_color='transparent'); row.pack(fill='x',padx=8,pady=(0,4))
         def nudge(delta):
-            current[1]=max(0,min(255,current[1]+delta))
-            refresh(current[1]); commit()
+            a,b=parts(self.fixture_state(i)[k]); b=max(0,min(255,b+delta))
+            refresh_fine(b); commit(a,b)
         for text,delta in [('−',-1),('+',1)]:
             ctk.CTkButton(row,text=text,width=40,height=26,command=lambda d=delta:nudge(d)).pack(side='left',expand=True,fill='x',padx=2)
 
@@ -2093,20 +2469,28 @@ class App(ctk.CTk):
         steps=int(hi-lo) if integer else max(1,round((hi-lo)/.01))
         def quantize(v): return int(round(v)) if integer else round(v,2)
         def fmt(v): return str(quantize(v)) if integer else f'{v:.2f}'
+        last=[quantize(value)]
         l=ctk.CTkLabel(p,text=f'{label}: {fmt(value)}'); l.pack(anchor='w',padx=8)
         def change(v):
-            v=quantize(v); l.configure(text=f'{label}: {fmt(v)}'); fn(v)
+            v=quantize(v)
+            if v!=last[0]:
+                last[0]=v; l.configure(text=f'{label}: {fmt(v)}')
+            fn(v)
         if lo==hi:return lambda v:None
-        s=ctk.CTkSlider(p,width=220,from_=lo,to=hi,number_of_steps=steps,command=change); s.set(max(lo,min(hi,quantize(value)))); s.pack(fill='x',padx=8,pady=3); self.protect_slider_wheel(s)
+        s=ctk.CTkSlider(p,width=220,from_=lo,to=hi,number_of_steps=steps,command=change); s.set(max(lo,min(hi,last[0]))); s.pack(fill='x',padx=8,pady=3); self.protect_slider_wheel(s)
         def refresh(v):
-            s.set(max(lo,min(hi,quantize(v)))); l.configure(text=f'{label}: {fmt(v)}')
+            v=quantize(v)
+            if v==last[0] and quantize(s.get())==max(lo,min(hi,v)): return
+            s.set(max(lo,min(hi,v)))
+            if v!=last[0]: l.configure(text=f'{label}: {fmt(v)}')
+            last[0]=v
         return refresh
     def set_channel(self,i,j,v):
         self.stop_playback()
-        s=self.fixture_state(i); s.get('raw',{}).pop(str(j),None); s['active']=True; s['values'][j]=round(v)
-        for refresh in self.control_refresh: refresh()
+        s=self.fixture_state(i); s.get('raw',{}).pop(str(j),None); s['active']=True; s['values'][j]=round(v); self.mark_player_manual()
     def set_param(self,k,v):
         for i in self.selected:s=self.fixture_state(i); s[k]=v; s['active']=True
+        if self.selected: self.mark_player_manual()
     def zero(self):
         self.stop_effect_test()
         self.stop_sequence_takeover()
@@ -2117,17 +2501,211 @@ class App(ctk.CTk):
             self.states[key]=state; self.wled_workers[key].publish(state)
         self.frames={u:bytearray(512) for u in range(1,9)}
         self.dmx_output.publish(self.frames[1])
-        if self.current_page=='Lysstyring': self.control()
+        self.player_source=('blackout','Alt lys slått av','DMX- og WLED-utgang nullstilt')
         self.playback_message('Alle DMX- og WLED-armaturer slått av')
     def raw_channel(self,i,j,v):
         if not self.dev_mode: return
         self.stop_playback()
         self.fixture_state(i).setdefault('raw',{})[str(j)]=max(0,min(255,round(float(v))))
+        self.mark_player_manual()
     def release_raw(self,i,j=None):
         if not self.dev_mode: return
         raw=self.fixture_state(i).setdefault('raw',{})
-        if j is None: raw.clear()
-        else: raw.pop(str(j),None)
+        if j is None:
+            if raw: self.mark_player_manual()
+            raw.clear()
+        elif str(j) in raw:
+            raw.pop(str(j)); self.mark_player_manual()
+    def dmx_addresses(self):
+        if not self.require_dev(): return
+        p=self.page('DMX-adresser')
+        layouts={u:dmx_address_layout(self.data,u) for u in range(1,9)}
+        labels={f"Univers {u}  ·  {d['used']}/512":u for u,d in layouts.items()}
+        u=getattr(self,'dmx_address_universe',1)
+        if u not in layouts: u=1
+        state=dict(layout=layouts[u],selected=None,geometry=None,table_ranges={},address_rows={})
+        # Universe selection and usage summary.
+        top=ctk.CTkFrame(p,fg_color='#20334B',corner_radius=10); top.pack(fill='x',padx=4,pady=(0,8))
+        toolbar=ctk.CTkFrame(top,fg_color='transparent'); toolbar.pack(fill='x',padx=12,pady=(9,0))
+        ctk.CTkLabel(toolbar,text='Univers',font=('Arial',15,'bold')).pack(side='left',padx=(0,8))
+        universe_select=ctk.CTkOptionMenu(toolbar,values=list(labels),width=210,height=34)
+        universe_select.set(next(label for label,n in labels.items() if n==u))
+        universe_select.pack(side='left')
+        universe_output=ctk.CTkLabel(toolbar,text='',font=('Arial',12),text_color='#a9bfd8')
+        universe_output.pack(side='right')
+        summary=ctk.CTkLabel(top,text='',font=('Arial',16,'bold'),anchor='w',justify='left')
+        summary.pack(fill='x',padx=12,pady=(8,2))
+        free_summary=ctk.CTkLabel(top,text='',font=('Arial',12),text_color='#a9bfd8',anchor='w',justify='left')
+        free_summary.pack(fill='x',padx=12,pady=(0,6))
+        usage=ctk.CTkProgressBar(top,height=9,progress_color='#63a7d8',fg_color=DMX_FREE_COLOR)
+        usage.pack(fill='x',padx=12,pady=(0,10))
+        warning=ctk.CTkLabel(top,text='',text_color='#ff9292',justify='left',anchor='w',wraplength=500)
+        # Address map: one Canvas rather than 512 Tk/CTk widgets.
+        map_card=ctk.CTkFrame(p,fg_color='#20334B',corner_radius=10); map_card.pack(fill='x',padx=4,pady=(0,8))
+        map_header=ctk.CTkFrame(map_card,fg_color='transparent'); map_header.pack(fill='x',padx=12,pady=(8,4))
+        ctk.CTkLabel(map_header,text='Adressekart  ·  1–512',font=('Arial',16,'bold')).pack(side='left')
+        legend=ctk.CTkFrame(map_card,fg_color='transparent'); legend.pack(fill='x',padx=12,pady=(0,4))
+        for color,label in [(DMX_FREE_COLOR,'Ledig'),('#286b80','Tildelt (farge per armatur)'),(DMX_CONFLICT_COLOR,'Overlapp')]:
+            ctk.CTkLabel(legend,text='■',text_color=color,font=('Arial',16,'bold')).pack(side='left',padx=(0,3))
+            ctk.CTkLabel(legend,text=label,font=('Arial',11),text_color='#dce7f4').pack(side='left',padx=(0,9))
+        canvas=tk.Canvas(map_card,bg='#152437',highlightthickness=0,height=336)
+        canvas.pack(fill='x',padx=10,pady=(0,4))
+        detail=ctk.CTkLabel(map_card,text='Klikk på en adresse for å se armatur og kanalnavn.',anchor='w',justify='left',font=('Arial',13,'bold'),wraplength=500)
+        detail.pack(fill='x',padx=12,pady=(2,10))
+        # The table uses one lightweight native widget; switching modes need
+        # not recreate the map. Every row links to the relevant map address.
+        table_card=ctk.CTkFrame(p,fg_color='#20334B',corner_radius=10)
+        table_card.pack(fill='x',padx=4,pady=(0,8))
+        ctk.CTkLabel(table_card,text='Adresseliste',font=('Arial',16,'bold')).pack(anchor='w',padx=12,pady=(8,4))
+        table_modes=['Armaturer','Kanal for kanal','Ledige blokker']
+        table_mode=ctk.CTkSegmentedButton(table_card,values=table_modes)
+        table_mode.set('Armaturer'); table_mode.pack(fill='x',padx=12,pady=(0,8))
+        table_box=ctk.CTkFrame(table_card,fg_color='transparent'); table_box.pack(fill='x',padx=10,pady=(0,10))
+        style=ttk.Style(self)
+        style.configure('ELCAddress.Treeview',background='#20334B',fieldbackground='#20334B',foreground='#edf5ff',rowheight=24,font=('Arial',11))
+        style.configure('ELCAddress.Treeview.Heading',font=('Arial',10,'bold'),padding=4)
+        style.map('ELCAddress.Treeview',background=[('selected','#436c91')],foreground=[('selected','#ffffff')])
+        tree=ttk.Treeview(table_box,columns=('address','owner','detail','amount'),show='headings',
+                          selectmode='browse',height=9,style='ELCAddress.Treeview')
+        vertical=ttk.Scrollbar(table_box,orient='vertical',command=tree.yview)
+        tree.configure(yscrollcommand=vertical.set)
+        vertical.pack(side='right',fill='y'); tree.pack(side='left',fill='both',expand=True)
+        tree.tag_configure('free',background='#29364a',foreground='#a9bfd8')
+        tree.tag_configure('conflict',background='#a83232',foreground='#ffffff')
+        ctk.CTkLabel(p,text='Alle kanaler i armaturmodellens adresseområde reserveres, også skjulte og ubrukte kanaler. WLED-armaturer bruker ikke DMX-adresser.',
+                     font=('Arial',12),text_color='#a9bfd8',wraplength=500,justify='left').pack(anchor='w',padx=12,pady=(0,8))
+
+        def slot_rect(address):
+            width,cols,step,row_h,pad=state['geometry']
+            i=address-1; row,col=divmod(i,cols)
+            x=pad+col*step; y=pad+row*row_h
+            return x,y,x+step-2,y+row_h-2
+
+        def highlight():
+            canvas.delete('selection')
+            address=state['selected']
+            if address is None or state['geometry'] is None: return
+            x1,y1,x2,y2=slot_rect(address)
+            canvas.create_rectangle(x1+1,y1+1,x2-1,y2-1,outline='#ffffff',width=2,tags='selection')
+
+        def draw_map(event=None,force=False):
+            width=canvas.winfo_width()
+            if width<100: return
+            cols=32 if width>=820 else 24 if width>=620 else 16
+            pad=6; row_h=21
+            geom=(width,cols,(width-2*pad)/cols,row_h,pad)
+            if not force and state['geometry']==geom: return
+            state['geometry']=geom
+            height=2*pad+math.ceil(512/cols)*row_h
+            if int(float(canvas.cget('height')))!=height: canvas.configure(height=height)
+            canvas.delete('all')
+            for address,owners in enumerate(state['layout']['slots'],1):
+                x1,y1,x2,y2=slot_rect(address)
+                color=DMX_FREE_COLOR if not owners else DMX_CONFLICT_COLOR if len(owners)>1 else owners[0]['fixture']['color']
+                text_color='#a9bfd8' if not owners else '#ffffff'
+                canvas.create_rectangle(x1,y1,x2,y2,fill=color,outline='')
+                canvas.create_text((x1+x2)/2,(y1+y2)/2,text=f'{address:03}',fill=text_color,font=('Arial',8,'bold'))
+            highlight()
+
+        def choose_address(address,sync_table=True):
+            if not 1<=address<=512: return
+            state['selected']=address
+            owners=state['layout']['slots'][address-1]
+            if owners:
+                parts=[]
+                for owner in owners:
+                    f=owner['fixture']
+                    parts.append(f"{f['name']}  ·  kanal {owner['local']}: {owner['channel']}  ·  DMX {dmx_address_range(f['start'],f['end'])}")
+                text=f"DMX {address:03}  ·  "+('OVERLAPP: ' if len(owners)>1 else '')+'  |  '.join(parts)
+            else:
+                span=next((b for b in state['layout']['free'] if b[0]<=address<=b[1]),(address,address))
+                text=f'DMX {address:03}  ·  Ledig  ·  blokk {dmx_address_range(*span)} ({span[1]-span[0]+1} kanaler)'
+            detail.configure(text=text,text_color='#ff9292' if len(owners)>1 else '#edf5ff')
+            highlight()
+            if sync_table:
+                iid=state['address_rows'].get(address)
+                if iid and tree.exists(iid):
+                    if tree.selection()!=(iid,): tree.selection_set(iid)
+                    tree.see(iid)
+                else:
+                    previous=tree.selection()
+                    if previous: tree.selection_remove(*previous)
+
+        def click_map(event):
+            if state['geometry'] is None: return
+            width,cols,step,row_h,pad=state['geometry']
+            if event.x<pad or event.y<pad or event.x>=width-pad: return
+            col=int((event.x-pad)/step); row=int((event.y-pad)/row_h)
+            if col>=cols: return
+            choose_address(row*cols+col+1)
+        canvas.bind('<Configure>',draw_map)
+        canvas.bind('<Button-1>',click_map)
+
+        def fill_table(mode=None):
+            mode=mode or table_mode.get()
+            layout=state['layout']
+            tree.delete(*tree.get_children())
+            state['table_ranges']={}; state['address_rows']={}
+            headings=('DMX','Armatur','Modell','Kanaler') if mode=='Armaturer' else ('DMX','Armatur','Kanalnavn','Lokal kanal') if mode=='Kanal for kanal' else ('DMX','Status','', 'Kanaler')
+            for col,label,width,minimum in zip(('address','owner','detail','amount'),headings,(92,170,180,82),(72,95,95,55)):
+                tree.heading(col,text=label)
+                tree.column(col,width=width,minwidth=minimum,anchor='center' if col in ('address','amount') else 'w',stretch=col in ('owner','detail'))
+            def insert(iid,values,first,last,tag):
+                tree.insert('','end',iid=iid,values=values,tags=(tag,))
+                state['table_ranges'][iid]=(first,last)
+                for address in range(max(1,first),min(512,last)+1): state['address_rows'].setdefault(address,iid)
+            if mode=='Armaturer':
+                for f in layout['fixtures']:
+                    tag=f'f{f["index"]}'
+                    tree.tag_configure(tag,background=f['color'],foreground='#ffffff')
+                    insert(tag,(dmx_address_range(f['start'],f['end']),f['name'],f['model'],f['count']),f['start'],f['end'],tag)
+            elif mode=='Kanal for kanal':
+                for address,owners in enumerate(layout['slots'],1):
+                    if not owners: values=(f'{address:03}','Ledig','—','—'); tag='free'
+                    elif len(owners)>1:
+                        values=(f'{address:03}',' / '.join(x['fixture']['name'] for x in owners),' / '.join(x['channel'] for x in owners),' / '.join(str(x['local']) for x in owners)); tag='conflict'
+                    else:
+                        owner=owners[0]; f=owner['fixture']; tag=f'f{f["index"]}'
+                        tree.tag_configure(tag,background=f['color'],foreground='#ffffff')
+                        values=(f'{address:03}',f['name'],owner['channel'],owner['local'])
+                    insert(f'a{address}',values,address,address,tag)
+            else:
+                for start,end in layout['free']:
+                    insert(f'free{start}',(dmx_address_range(start,end),'Ledig blokk','',end-start+1),start,end,'free')
+            if state['selected'] is not None: choose_address(state['selected'])
+
+        def select_row(event=None):
+            selection=tree.selection()
+            if not selection: return
+            span=state['table_ranges'].get(selection[0])
+            if span is None: return
+            selected=state['selected']
+            # Programmatic selection from the map must not jump to the start
+            # of the owning fixture when the user clicked a different channel.
+            if selected is None or not span[0]<=selected<=span[1]:
+                choose_address(max(1,min(512,span[0])),sync_table=False)
+        tree.bind('<<TreeviewSelect>>',select_row)
+        table_mode.configure(command=fill_table)
+
+        def select_universe(label):
+            u=labels[label]
+            self.dmx_address_universe=u
+            layout=layouts[u]; state['layout']=layout; state['selected']=None
+            largest=max(layout['free'],key=lambda span:span[1]-span[0],default=None)
+            universe_output.configure(text='uDMX-utgang' if u==1 else 'Simulert univers')
+            summary.configure(text=f"{layout['used']} opptatt   ·   {layout['available']} ledig   ·   {len(layout['fixtures'])} armaturer")
+            free_summary.configure(text=('Største ledige blokk: '+dmx_address_range(*largest)+f'  ({largest[1]-largest[0]+1} kanaler)') if largest else 'Ingen ledige DMX-adresser')
+            usage.set(layout['used']/512)
+            issues=([f"{layout['conflicts']} overlappende adresser"] if layout['conflicts'] else [])+layout['warnings']
+            if issues:
+                warning.configure(text='  ·  '.join(issues))
+                if not warning.winfo_manager(): warning.pack(fill='x',padx=12,pady=(0,8))
+            elif warning.winfo_manager(): warning.pack_forget()
+            detail.configure(text='Klikk på en adresse for å se armatur og kanalnavn.',text_color='#a9bfd8')
+            draw_map(force=True); fill_table()
+        universe_select.configure(command=select_universe)
+        select_universe(universe_select.get())
+
     def channel_page(self):
         if not self.require_dev(): return
         self.page('Kanalstyring')
@@ -2187,6 +2765,12 @@ class App(ctk.CTk):
     def channel_ui_tick(self):
         if self.closing: return
         if self.current_page=='Kanalstyring' and self.dev_mode: self.refresh_channel_rows()
+        elif self.current_page=='Lysstyring': self.refresh_control_values()
+        now=time.monotonic()
+        if now>=getattr(self,'wled_ui_time',0):
+            self.wled_ui_time=now+(.1 if self.current_page=='Lysstyring' else .3)
+            for update in self.wled_card_updates: update()
+        self.update_player()
         self.after(100,self.channel_ui_tick)
     def motion_position(self,s,f,dt):
         s['phase']=(s['phase']+dt*s['speed']*2*math.pi)%(2*math.pi); t=s['phase']; p=s['pattern']; x=y=0
@@ -2240,8 +2824,9 @@ class App(ctk.CTk):
         self.dmx_output.publish(self.frames[1])
         self.update_wled()
         status = self.dmx_output.get_status()
-        self.dmx_status.configure(text=status, text_color="#80d6a3" if status.startswith("uDMX tilkoblet") else "#ffbd65")
-        self.update_previews()
+        if status!=getattr(self,'dmx_status_cache',None):
+            self.dmx_status.configure(text=status, text_color="#80d6a3" if status.startswith("uDMX tilkoblet") else "#ffbd65")
+            self.dmx_status_cache=status
         for label, selector in ((self.monitor,getattr(self,'universe',None)),(self.external_monitor,self.external_universe)):
             if label is not None and label.winfo_exists():
                 b=self.frames[int(selector.get())]
@@ -2399,6 +2984,7 @@ class App(ctk.CTk):
 
     def start_web_server(self):
         if self.web_server is not None: return
+        self.web_qr_prefill_supported=install_web_qr_prefill()
         server=WebControlServer(self.web_config)
         server.start()
         self.web_server=server; self.web_error=''; self.api_status_cache=None
@@ -2418,13 +3004,133 @@ class App(ctk.CTk):
         if self.web_server is not None: return f"Web: port {self.web_config['port']}"
         return 'Web av' if not self.web_error else 'Web-feil: '+self.web_error
 
+    def web_mobile_urls(self,config):
+        """Show real IPv4 addresses, never a loopback or a placeholder QR."""
+        port=config['port']; host=config['host']
+        def usable(ip):
+            try:
+                address=ipaddress.IPv4Address(ip)
+                return not (address.is_loopback or address.is_unspecified or address.is_multicast or address.is_reserved)
+            except ValueError: return False
+        if host!='0.0.0.0':
+            return [f'http://{host}:{port}'] if usable(host) else []
+        candidates=set(); preferred=None
+        try:
+            candidates.update(r[4][0] for r in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET))
+        except OSError: pass
+        # Select the interface used by the default route; UDP connect only
+        # resolves the local route here, no data is transmitted.
+        try:
+            with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
+                probe.connect(('192.0.2.1',9))
+                preferred=probe.getsockname()[0]
+                candidates.add(preferred)
+        except OSError: pass
+        ips=sorted((ip for ip in candidates if usable(ip)),
+                   key=lambda ip:(ip!=preferred,ipaddress.IPv4Address(ip).is_link_local,int(ipaddress.IPv4Address(ip))))
+        return [f'http://{ip}:{port}' for ip in ips]
+
     def web_urls(self,config):
         host=config['host']; port=config['port']
         if host!='0.0.0.0': return [f'http://{host}:{port}']
-        try:
-            ips=sorted({r[4][0] for r in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET) if not r[4][0].startswith('127.')})
-        except OSError: ips=[]
-        return [f'http://{ip}:{port}' for ip in ips] or [f'http://PC-ENS-IP:{port}']
+        return self.web_mobile_urls(config) or [f'http://PC-ENS-IP:{port}']
+
+    @staticmethod
+    def web_qr_image(url):
+        # Optional dependency: missing QR support must not stop the light controller.
+        # By default the URL is credential-free; optional web-code autofill uses a fragment.
+        import qrcode
+        qr=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=7,border=4)
+        qr.add_data(url)
+        qr.make(fit=True)
+        return qr.make_image(fill_color='black',back_color='white').convert('RGB')
+
+    def web_qr_settings(self,parent):
+        panel=ctk.CTkFrame(parent,fg_color='#192b40'); panel.pack(fill='x',padx=8,pady=(8,12))
+        ctk.CTkLabel(panel,text='Koble til med QR-kode',font=('Arial',17,'bold')).pack(anchor='w',padx=12,pady=(10,2))
+        ctk.CTkLabel(panel,text='Skann med telefonens kamera. Telefonen må være på samme tilgjengelige lokalnett.',wraplength=540,justify='left',text_color='#a9bfd8').pack(anchor='w',padx=12,pady=(0,6))
+        address=ctk.CTkOptionMenu(panel,values=['Ingen nettverksadresse'])
+        address.pack(fill='x',padx=12,pady=4)
+        include_code=tk.BooleanVar(value=False)
+        supported=bool(getattr(self,'web_qr_prefill_supported',False))
+        # Tkinter's native label owns the Tk image association. CustomTkinter
+        # 6.0 can dispose of the old CTkImage before its internal label clears it.
+        picture=tk.Label(panel,text='',bg='#192b40',borderwidth=0,highlightthickness=0)
+        picture.qr_image=None
+        picture.pack(padx=12,pady=6)
+        info=ctk.CTkLabel(panel,text='',wraplength=540,justify='left',text_color='#ffbd65')
+        info.pack(anchor='w',padx=12,pady=(0,4))
+        available=[]; displayed_url=[None]
+        def show_qr(url):
+            code_requested=url in available and supported and include_code.get()
+            qr_url=url+'/#'+urlencode({'elc_code':self.web_config['code']}) if code_requested else url
+            # Include the fill option and current credential in the image cache.
+            if url in available and qr_url==displayed_url[0] and picture.qr_image is not None:
+                return
+            # Detach the old PhotoImage from the native label FIRST, while its
+            # Python reference is still alive; then release that reference.
+            picture.configure(image='')
+            picture.qr_image=None
+            displayed_url[0]=None
+            info.configure(text='')
+            if url not in available: return
+            try:
+                from PIL import ImageTk
+                raw=self.web_qr_image(qr_url)
+                image=ImageTk.PhotoImage(raw,master=picture)
+                picture.configure(image=image)
+                picture.qr_image=image
+                displayed_url[0]=qr_url
+            except ImportError:
+                info.configure(text='QR-bibliotek mangler. Installer qrcode[pil] og start ELC+ på nytt.')
+            except Exception as e:
+                info.configure(text='Kunne ikke generere QR-koden: '+str(e))
+        address.configure(command=show_qr)
+        warning=ctk.CTkLabel(panel,text='',wraplength=540,justify='left',text_color='#ffbd65')
+        def toggle_code():
+            if include_code.get() and supported:
+                warning.configure(text='QR-koden inneholder webkoden. Vis den bare til personer som skal ha tilgang.')
+                if not warning.winfo_manager(): warning.pack(anchor='w',padx=12,pady=(0,4),before=picture)
+            else: warning.pack_forget()
+            show_qr(address.get())
+        code_toggle=ctk.CTkCheckBox(panel,text='Fyll inn webkoden automatisk',variable=include_code,command=toggle_code)
+        code_toggle.pack(anchor='w',padx=12,pady=4,before=picture)
+        if not supported:
+            code_toggle.configure(state='disabled')
+            if self.web_server is not None:
+                warning.configure(text='Denne webserverversjonen støtter ikke automatisk utfylling. Bruk vanlig QR-kode.')
+                warning.pack(anchor='w',padx=12,pady=(0,4),before=picture)
+        def copy_url():
+            url=address.get()
+            if url in available:
+                self.clipboard_clear(); self.clipboard_append(url)
+        buttons=ctk.CTkFrame(panel,fg_color='transparent'); buttons.pack(fill='x',padx=8,pady=(0,6))
+        copy_button=ctk.CTkButton(buttons,text='Kopier webadresse',command=copy_url)
+        copy_button.pack(side='left',fill='x',expand=True,padx=4,pady=3)
+        def refresh():
+            old=address.get()
+            available[:]=self.web_mobile_urls(self.web_config) if self.web_server is not None else []
+            if not available:
+                address.configure(values=['Ingen nettverksadresse'],state='disabled')
+                address.set('Ingen nettverksadresse'); copy_button.configure(state='disabled')
+                code_toggle.configure(state='disabled')
+                include_code.set(False); warning.pack_forget()
+                show_qr('')
+                if self.web_server is None:
+                    message='Aktiver webklienten og lagre webinnstillingene først.'
+                elif self.web_config['host'].startswith('127.'):
+                    message='Webklienten lytter kun på denne PC-en. Velg 0.0.0.0 eller en lokal IP-adresse og lagre.'
+                else:
+                    message='Ingen lokal IPv4-adresse funnet. Kontroller nettverkstilkoblingen og oppdater adressene.'
+                info.configure(text=message)
+                return
+            address.configure(values=available,state='normal' if len(available)>1 else 'disabled')
+            code_toggle.configure(state='normal' if supported else 'disabled')
+            chosen=old if old in available else available[0]
+            address.set(chosen); copy_button.configure(state='normal')
+            show_qr(chosen)
+        ctk.CTkButton(buttons,text='Oppdater nettverksadresse',command=refresh).pack(side='left',fill='x',expand=True,padx=4,pady=3)
+        refresh()
 
     def web_settings(self,p):
         box=ctk.CTkFrame(p,fg_color='#20334B'); box.pack(fill='x',padx=8,pady=12)
@@ -2461,6 +3167,7 @@ class App(ctk.CTk):
                 self.error(e)
                 if status.winfo_exists(): status.configure(text=self.web_status_text())
         self.btn(box,'Lagre webinnstillinger',apply,fg_color='#28734e')
+        self.web_qr_settings(box)
         ctk.CTkLabel(box,text='Telefonen viser bare knapper med «Vis og tillat i webklient». TCP-API-et trenger ikke være aktivt.',wraplength=550,justify='left').pack(anchor='w',padx=8,pady=8)
 
     def api_status_text(self):
@@ -2480,22 +3187,8 @@ class App(ctk.CTk):
                     status=getattr(self,'playback_text',''))
 
     def api_validate_sequence(self,b):
-        if not b.get('steps') or not (self.data['fixtures'] or self.data.get('wled_devices')):
-            raise ValueError('Ingen trinn eller armaturer')
-        self.check_wled_sequence_restore(b)
-        for step in b['steps']:
-            seconds=float(step['seconds'])
-            if not math.isfinite(seconds) or not .1<=seconds<=86400: raise ValueError('Ugyldig trinnvarighet')
-            if 'preset' in step:
-                self.resolve_preset_targets(self.data['presets'][step['preset']])
-            else:
-                scene=self.data['scenes'].get(step.get('scene'))
-                if not isinstance(scene,dict): raise ValueError('En scene mangler')
-                if any(not scene_model_compatible(scene.get(f['id']),self.data['models'][f['model']]) for f in self.data['fixtures']):
-                    raise ValueError('En scene har inkompatible armaturer')
-                prepared={}
-                self.add_wled_scene_states(scene,prepared,self.states)
-                if not self.data['fixtures'] and not prepared: raise ValueError('Scenen mangler kompatible armaturer')
+        # Local, TCP and web buttons use the same validation and missing-fixture policy.
+        self.prepare_sequence_steps(b,takeover=bool(b.get('sequence_takeover',b.get('scene_takeover',False))))
 
     def api_command(self,session,request,web=False):
         action=request.get('action')
@@ -2584,7 +3277,7 @@ class App(ctk.CTk):
                 self.release_preset_flash(source); current=None
             if current is None:
                 self.start_preset_flash(source,b['preset'],None,b.get('color','#344e6c'),level,raise_errors=True)
-            self.preset_flash[source].update(api_session=session,api_web=web,api_name=b['api_name'],api_deadline=time.monotonic()+hold,api_definition=copy.deepcopy(b),api_preset=copy.deepcopy(preset))
+            self.preset_flash[source].update(display_name=b['name'],api_session=session,api_web=web,api_name=b['api_name'],api_deadline=time.monotonic()+hold,api_definition=copy.deepcopy(b),api_preset=copy.deepcopy(preset))
             return dict(success=True,name=b['api_name'],hold_seconds=hold,output_active=self.sequence_takeover is None)
         raise ValueError('Ukjent API-kommando')
 

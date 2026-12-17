@@ -1505,7 +1505,11 @@
       "name": "Flash",
       "color": "#344e6c",
       "preset": "626fb305bd5e416cb38c02021c5e4978",
-      "mode": "Flash"
+      "mode": "Flash",
+      "takeover": 0,
+      "api_enabled": true,
+      "web_enabled": true,
+      "api_name": "Flash"
     },
     {
       "name": "scene 1",
@@ -1525,7 +1529,10 @@
           "seconds": 5.0
         }
       ],
-      "sequence_takeover": true
+      "sequence_takeover": true,
+      "api_enabled": false,
+      "web_enabled": true,
+      "api_name": "scene_1"
     },
     {
       "name": "ice",
@@ -1536,7 +1543,11 @@
           "scene": "spot",
           "seconds": 5.0
         }
-      ]
+      ],
+      "sequence_takeover": false,
+      "api_enabled": true,
+      "web_enabled": true,
+      "api_name": "ice"
     }
   ],
   "chasers": {
@@ -1849,11 +1860,5 @@
       }
     }
   },
-  "wled_devices": [
-    {
-      "id": "99075c8ec9794732b83049350f74c55b",
-      "name": "Tak",
-      "host": "192.168.68.108"
-    }
-  ]
+  "wled_devices": []
 }
