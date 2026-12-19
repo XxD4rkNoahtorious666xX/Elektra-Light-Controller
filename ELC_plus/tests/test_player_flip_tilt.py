@@ -8,13 +8,16 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 with tempfile.TemporaryDirectory() as temp:
     os.environ['ELC_DATA_DIR']=temp
     from PySide6.QtWidgets import QApplication
-    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import QPoint,Qt
+    from PySide6.QtTest import QTest
     from ui import widgets as q
     from ui.main_window import MainWindow
     from ui.live_preview import FixtureVisual, dmx_visual_state
     from storage import DATA, write_project_json, electrical_model
     import theme
     model=[dict(role=r,name=r,min=0,max=255,off=0,choices='') for r in ('Pan','Pan Fine','Tilt','Tilt Fine','Dimmer')]
+    model[4]['controls']=[dict(id='d',control='Slider',label='Dimmer',visibility='Alltid synlig'),
+                          dict(id='f',control='Flash',label='Kanalflash',visibility='Alltid synlig',button_on=255,button_off=0,restore=True)]
     fixture=dict(id='head',name='Movinghead 1',model='Movinghead',universe=1,address=1)
     write_project_json(DATA,dict(models={'Movinghead':model},fixtures=[fixture]))
     app=QApplication([]);q.apply_theme(app)
@@ -40,6 +43,7 @@ with tempfile.TemporaryDirectory() as temp:
     w.data['scenes']['Fest']=w.capture_scene()
     w.scenes_page();spin(150)
     card=w.player_card;flip=w.player_flip
+    assert card.graphicsEffect() is None and w.player_artwork.graphicsEffect() is flip
     baseline=(card.geometry(),w.scroll_page.mapTo(w,QPoint()).y())
     assert w.activate_scene('Blå time')
     spin(70)
@@ -60,13 +64,14 @@ with tempfile.TemporaryDirectory() as temp:
     w.activate_scene('Blå time');spin(40)
     assert flip.isEnabled() and flip.front.cacheKey()==first
     spin(450);assert not flip.isEnabled() and w.player_title._full_text=='Blå time'
-    # Sequence step changes flip; countdown alone does not restart the effect.
+    # Only a new sequence flips; its steps transition in the text slots.
     seq=dict(name='Testshow',steps=[dict(scene='Blå time',seconds=10),dict(scene='Fest',seconds=10)],loop=False,color='#347ead')
     w.start_playback(seq,raise_errors=True);spin(520)
     assert not flip.isEnabled() and w.frames[1][4]==80
     spin(150);assert not flip.isEnabled()
     w.playback['deadline']=time.monotonic()-.1;spin(100)
-    assert flip.isEnabled() and w.frames[1][4]==220
+    assert not flip.isEnabled() and w.frames[1][4]==220
+    assert w.player_detail.text_animation.state().name=='Running'
     w.player_stop_btn.click();spin(550)
     assert w.playback is None and not flip.isEnabled()
     # Navigate away in the middle of a flip; no stale face on return.
@@ -77,6 +82,17 @@ with tempfile.TemporaryDirectory() as temp:
     w.activate_scene('Blå time');spin(100)
     assert not flip.isEnabled() and w.player_title._full_text=='Blå time'
     theme.UI_ANIMATIONS=True
+    # A direct channel Flash can stop a normal sequence, but the Flash itself
+    # still must not create a flip, even with the underlying title changing.
+    w.start_playback(seq,raise_errors=True);spin(500)
+    w.open_fixture_inspector('dmx:head');spin(260)
+    flash=next(x for x in w.fixture_inspector.findChildren(q.Button) if x.text()=='Kanalflash · FLASH')
+    QTest.mousePress(flash,Qt.MouseButton.LeftButton);spin(120)
+    assert not w.playback and w.frames[1][4]==255 and flip.isEnabled()==False
+    assert w.player_artwork.flash_state=='active'
+    QTest.mouseRelease(flash,Qt.MouseButton.LeftButton);spin(120)
+    assert not w.player_artwork.flash_state and not flip.isEnabled()
+    w.close_fixture_inspector(immediate=True);spin(100)
     # Both axes remain visible even if the current pattern moves only one.
     visual=w.control_cards['dmx:head'].findChild(FixtureVisual)
     assert set(visual.lanes)=={'Pan','Tilt','Lys'}

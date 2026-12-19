@@ -1,0 +1,26 @@
+ELC+ – klassisk posisjonsplott i Armaturinnstillinger
+
+INSTALLASJON
+Lukk ELC+. Pakk ZIP-filen ut i eksisterende PySide6-prosjektmappe.
+Overskriv ui/control.py og ui/live_preview.py.
+Ingen nye biblioteker. theme.py, prosjektdata og øvrige filer beholdes.
+
+DET NYE PLOTTET
+Klikk på et movinghead-kort i Lysstyring for å åpne Armaturinnstillinger.
+Det klassiske punktet med krysslinjer vises der motorvisualiseringen er
+plassert i armaturets synlighetsinnstillinger. Skjulte visualiseringer
+forblir skjult. Nyere lys- og bevegelsesanimasjoner på hovedkortene beholdes.
+
+Pan er vannrett, Tilt loddrett (0 øverst). Punktet følger de utgående
+DMX-verdiene, inkludert fine-kanaler, invertering, egendefinerte effekter,
+Flash og Takeover. Det er ingen fysisk posisjonsmåling eller gradkalibrering.
+Armaturer med én akse viser bare den aksens verdi; den andre koordinaten
+holdes i midten. Armaturer uten pan/tilt og WLED får ikke plottet.
+
+Plottet er kun visning, som før. Klikk på plottet endrer ikke lysene.
+Det oppdateres sammen med øvrig UI ca. hvert 100. ms, kun når popupen
+finnes. DMX-genereringen, scener og lagringsformatet er uendret.
+
+TEST
+python tests/test_inspector_position.py
+Simulerte armaturer, midlertidig prosjekt og Qt offscreen. 

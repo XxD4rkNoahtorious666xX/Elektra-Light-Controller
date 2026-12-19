@@ -1,0 +1,28 @@
+ELC+ – tydeligere hurtiglagring på Scener-siden
+
+INSTALLASJON
+Lukk ELC+. Pakk ZIP-filen ut i den eksisterende PySide6-prosjektmappen.
+Overskriv ui/scenes.py. ui/snapshot_card.py legges til.
+Ingen nye avhengigheter. theme.py, data.json og show_snapshot.json beholdes.
+
+DET NYE KORTET
+- «Hurtiglagring av lysoppsett» skiller hurtiglagringen fra lagrede scener.
+- «Lagre lysoppsettet nå» erstatter den ene lagrede kopien av DMX- og
+  WLED-innstillinger, uten å endre utgangen eller opprette en scene.
+- «Gjenopprett lagret lysoppsett» laster inn innstillingene fra kopien.
+  Vanlig sekvens stoppes ved gjenoppretting, som tidligere.
+- Sist lagret tidspunkt og antall lagrede DMX-/WLED-armaturer vises.
+- Viser bekreftelse ved vellykket lagring/gjenoppretting og modellvarsel
+  ved behov. Holder samme høyde uavhengig av status.
+- Gjenoppretting er deaktivert hvis filen mangler eller ikke kan leses.
+- Hjelpetekst på knappene forklarer at Flash og takeover ikke lagres
+  som del av oppsettet. Ved takeover gjelder det underliggende oppsettet.
+
+LAGRING
+Den eksisterende show_snapshot.json og formatet brukes fortsatt.
+Hurtiglagringen beholdes ved omstart. Ingen ekstra bekreftelser legges til;
+knappene fungerer med ett klikk som før. Selve lysmotoren er uendret.
+
+TEST
+python tests/test_snapshot_card.py
+Testen kjører offscreen med simulator og midlertidige data.

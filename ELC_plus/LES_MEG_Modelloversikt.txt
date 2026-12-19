@@ -1,0 +1,32 @@
+ELC+ – oversikt i Rediger armaturmodell
+
+INSTALLASJON
+Lukk programmet. Pakk ut ZIP-filen i eksisterende ELC+ PySide6-prosjektmappe.
+Overskriv ui/fixtures.py. ui/model_overview.py er ny.
+ui/fixture_overview.py er inkludert fra forrige oppdatering, slik at oversikten
+ved Rediger armatur også beholdes. theme.py og prosjektdata endres ikke.
+Ingen nye biblioteker må installeres.
+
+FUNKSJONER
+• Kompakt oversikt med modellnavn, antall DMX-kanaler, armaturer, konfigurerte
+  kontroller (inkludert skjulte kontroller) og egne menyer.
+• Fargekodet kanalrekkefølge etter valgt effektkategori: Bevegelse, Lys, Ingen.
+• Antall unike lagrede scener og makroer knyttet til armaturer som bruker
+  modellen, samt antall egendefinerte effekter lagret for modellen.
+• Vis kanaloversikt: kanalnummer, kanalnavn, funksjon, effektkategori og antall
+  kontroller. Velg en rad og trykk «Gå til valgt kanal», eller dobbeltklikk.
+• Vis armaturer: navn, univers og foreslått adresseområde for hver armatur
+  som benytter den lagrede modellen. Varsler om overlapp eller adresser
+  utenfor DMX-universet vises før lagring.
+• Kanalstruktur, kanalantall, navn, kontroller og menyer oppdateres i
+  oversikten mens modellen redigeres.
+
+Oversiktene er forhåndsvisning, ikke en fullstendig validering. Den
+eksisterende lagringsrutinen, bekreftelser, migrering og sikkerhetskopiering
+beholdes. Ingen modellverdier eller DMX-output endres av oversiktene.
+
+TEST
+python tests/test_model_overview.py
+Kjøres offscreen med simulerte armaturer og midlertidige prosjektdata.
+Det nye kortet passer i små vinduer. De eksisterende brede kanalradene
+kan fortsatt ha behov for horisontal scrolling.

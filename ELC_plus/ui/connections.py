@@ -7,6 +7,7 @@ from api_server import MAX_CLIENTS
 from artnet import default_artnet_config, PORT
 from web_server import MAX_SESSIONS
 from ui import widgets as q
+from ui.topology import ConnectionMap, topology_nodes
 
 COLORS = dict(ok=theme.SUCCESS_TEXT, warning=theme.WARNING_TEXT, error=theme.DANGER_SOFT, inactive=theme.MUTED, simulated=theme.SIMULATION_TEXT)
 
@@ -115,6 +116,15 @@ class ConnectionPages:
         summary.pack(side='left',fill='x',expand=True)
         q.Button(header,text='Innstillinger',height=34,command=self.settings).pack(side='right',padx=(6,0))
         cards={}
+        anchors={}
+        q.Label(p,text='Tilkoblingskart',font=('Arial',19,'bold'),anchor='w').pack(fill='x',padx=8,pady=(4,5))
+        map_host=q.Frame(p,fg_color='transparent');map_host.pack(fill='x',padx=6,pady=(0,4))
+        topology=ConnectionMap(map_host,COLORS)
+        map_host.layout().addWidget(topology,0,0)
+        self.connection_map=topology
+        q.Label(p,text='Logiske signalveier · trykk på en enhet for detaljer. DMX og Art-Net bekrefter ikke mottak hos lysene; TCP identifiserer ikke EKS særskilt.',
+                wraplength=480,justify='left',text_color=theme.MUTED).pack(anchor='w',padx=10,pady=(0,5))
+        topology.selected.connect(lambda key:p.ensureWidgetVisible(anchors[key],0,15) if key in anchors else None)
         def section(title):
             q.Label(p,text=title,font=('Arial',19,'bold'),anchor='w').pack(fill='x',padx=8,pady=(12,4))
         def add_card(info):
@@ -128,6 +138,7 @@ class ConnectionPages:
             detail=q.Label(card,text='',anchor='w',justify='left',wraplength=480)
             detail.pack(fill='x',padx=12,pady=(3,9))
             cards[info['key']]=(badge,detail)
+            anchors[info['key']]=card
         rows=connection_status(self)
         section('DMX')
         add_card(rows[0])
@@ -146,6 +157,7 @@ class ConnectionPages:
                 timer.stop()
                 return
             rows=connection_status(self)
+            topology.set_nodes(topology_nodes(rows,self.data['fixtures'],getattr(self,'artnet_config',default_artnet_config())))
             wled=[r for r in rows if r['key'].startswith('wled:')]
             good=sum(r['level']=='ok' for r in wled)
             summary.configure(text=f'WLED: {good} av {len(wled)} tilkoblet' if not SIMULATE else f'Simulering · {len(wled)} WLED')

@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as temp:
     app=QApplication([]);q.apply_theme(app)
     w=MainWindow();w.show();w.resize(1200,800)
     errors=[]
-    sys.excepthook=lambda t,e,tb: errors.append(e)
+    sys.excepthook=lambda t,e,tb: (errors.append(e),sys.__excepthook__(t,e,tb))
     def spin(ms=100):
         end=time.monotonic()+ms/1000
         while time.monotonic()<end:
@@ -87,14 +87,31 @@ with tempfile.TemporaryDirectory() as temp:
     w.player_stop_btn.click();spin(150)
     assert w.playback is None and w.frames[1][0]==33
     w.scenes_page();spin(150)
-    assert w.activate_scene('Fest');spin(150)
+    assert w.activate_scene('Fest');spin(480)
     assert w.player_artwork.state[0]=='scene'
+    assert w.activate_scene('Fest');spin(150)
+    assert not w.player_flip.isEnabled()
     flash=next(b for b in w.findChildren(q.Button) if q._valid(b) and b.isVisible() and b.text()=='Flash')
     QTest.mousePress(flash,Qt.MouseButton.LeftButton);spin(150)
-    assert w.player_artwork.state[0]=='flash'
+    assert w.player_artwork.state[0]=='scene' and w.player_artwork.flash_state=='active' and not w.player_flip.isEnabled()
     assert w.player_flash._full_text.startswith('Flash aktiv')
+    shot('player_flash_badge')
     QTest.mouseRelease(flash,Qt.MouseButton.LeftButton);spin(150)
-    assert w.player_artwork.state[0]=='scene'
+    assert w.player_artwork.state[0]=='scene' and not w.player_artwork.flash_state and not w.player_flip.isEnabled()
+    # Flash must not replace the sequence artwork, including when blocked.
+    assert w.start_playback(seq,raise_errors=True);spin(480)
+    assert w.start_preset_flash('test:flash','p',None,'#df9a45',2,raise_errors=True)
+    spin(100)
+    assert w.player_artwork.state[0]=='play' and w.player_artwork.flash_state=='active' and not w.player_flip.isEnabled()
+    w.release_preset_flash('test:flash');spin(100)
+    assert w.player_artwork.state[0]=='play' and not w.player_artwork.flash_state and not w.player_flip.isEnabled()
+    assert w.start_playback(take,raise_errors=True);spin(480)
+    assert w.start_preset_flash('test:flash','p',None,'#df9a45',2,raise_errors=True)
+    spin(100)
+    assert w.player_artwork.state[0]=='takeover' and w.player_artwork.flash_state=='blocked' and not w.player_flip.isEnabled()
+    shot('player_flash_blocked')
+    w.release_preset_flash('test:flash');spin(100)
+    assert not w.player_artwork.flash_state and not w.player_flip.isEnabled()
     assert card.height()==baseline and data==w.data
     w.close_app();spin(150)
 print('PASS: step ring, weighted timeline, next scene/macro, loop, takeover, flash, DMX restoration and fixed height')

@@ -6,7 +6,8 @@ from ui.widgets import messagebox, colorchooser, filedialog
 from PySide6 import QtCore as C, QtWidgets as W
 from PySide6.QtCore import Qt
 from ui.free_layout import FreeLayoutView, control_layout, LIMIT
-from ui.live_preview import FixtureVisual, WLEDVisual
+from ui.live_preview import FixtureVisual, WLEDVisual, PositionPlot, dmx_visual_state
+from ui.polish import FixtureGlowCard, FlashButton, dmx_glow, wled_glow
 from ui.modern import icon
 
 
@@ -241,7 +242,7 @@ class ControlPages:
             if target is not None: move(source,target)
 
         def add_card(key):
-            card=q.Frame(grid,fg_color=theme.PANEL,corner_radius=12,width=275,
+            card=FixtureGlowCard(grid,fg_color=theme.PANEL,corner_radius=12,width=275,
                          border_width=2,border_color=theme.PANEL)
             cards[key]=card
             if self.dev_mode and len(order)>1:
@@ -318,7 +319,7 @@ class ControlPages:
         p._parent_canvas=view
         cards=self.control_cards
         def add(key):
-            card=q.Frame(owner,fg_color=theme.PANEL,corner_radius=10,width=275,
+            card=FixtureGlowCard(owner,fg_color=theme.PANEL,corner_radius=10,width=275,
                          border_width=2,border_color=theme.PANEL)
             cards[key]=card
             return card
@@ -475,6 +476,7 @@ class ControlPages:
             def update_preview():
                 info=worker.status()
                 visual.sample(info)
+                card.set_light_glow(wled_glow(visual.sampled))
                 value=(info['message'],self.wled_status_color(info))
                 if value!=status_cache[0]:
                     status.configure(text=value[0],text_color=value[1]);status_cache[0]=value
@@ -662,7 +664,13 @@ class ControlPages:
         params={k:(label,lo,hi) for k,label,lo,hi in PARAMS}
         def draw(parent,k):
             if k=='preview':
-                if not inspector:visual(parent)
+                if inspector:
+                    host=q.Frame(parent,fg_color='transparent')
+                    plot=PositionPlot(host,self,i,f,model);plot._host=host
+                    self.visual_host(parent,plot)
+                    # These callbacks belong to the popup, not the main card.
+                    self.control_refresh.append(plot.sample)
+                else:visual(parent)
             elif k=='pattern':
                 menu=q.OptionMenu(parent,values=patterns(model),command=lambda v:self.head_param(i,'pattern',v)); menu.set(s['pattern']); menu.pack(fill='x',padx=12,pady=4)
                 self.control_refresh.append(lambda:menu.set(v) if menu.get()!=(v:=self.fixture_state(i)['pattern']) else None)
@@ -709,11 +717,14 @@ class ControlPages:
                 self.set_channel(i,j,c['button_off'] if active() and mode=='Toggle' else c['button_on']); refresh()
             b=self.btn(p,name,toggle); refresh=self.watch_control(active,draw); return
         if mode=='Flash':
-            b=self.btn(p,name+' · FLASH',lambda:None,fg_color=theme.BUTTON)
+            b=FlashButton(p,self,text=name+' · FLASH',command=lambda:None,fg_color=theme.BUTTON)
+            b.pack(fill='x',padx=8,pady=4)
             def press(event):
-                self.stop_playback()
                 if (i,j) not in self.flashes:
                     self.flashes[i,j]=(c['button_on'],None if c.get('restore',True) else c['button_off'],b)
+                    # Register Flash before the playback status update: the
+                    # visible player must classify this as a momentary action.
+                    self.stop_playback()
                     b.configure(fg_color=theme.SUCCESS)
                 return 'break'
             b.pressed.connect(lambda:press(None))
@@ -757,7 +768,14 @@ class ControlPages:
             if cache.get('pattern')!=text:
                 if status is not None:status.configure(text=text)
                 cache['pattern']=text
-            if q._valid(canvas):canvas.sample()
+            if q._valid(canvas):
+                canvas.sample()
+                view=canvas.sampled
+            else:
+                f=self.data['fixtures'][i]
+                view=dmx_visual_state(self,i,f,self.data['models'][f['model']])
+            card=self.control_cards.get('dmx:'+self.data['fixtures'][i]['id'])
+            if q._valid(card) and view is not None:card.set_light_glow(dmx_glow(view))
 
     def scroll_slider_wheel(self,event):
         # Run before the slider's own widget/class bindings, and stop propagation.

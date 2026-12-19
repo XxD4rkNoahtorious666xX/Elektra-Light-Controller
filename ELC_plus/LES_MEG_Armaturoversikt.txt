@@ -1,0 +1,24 @@
+ELC+ — Oversikt i armaturredigering
+
+INSTALLASJON
+Lukk ELC+. Pakk ZIP-filen ut i den eksisterende PySide6-prosjektmappen,
+slik at ui/fixtures.py erstattes og ui/fixture_overview.py legges til.
+Behold theme.py, data.json og øvrige prosjektfiler. Ingen nye avhengigheter.
+
+DMX-armatur
+- Navn, modell, univers, adresseområde og antall kanaler vises øverst.
+- Adressekartet viser foreslått plassering, andre armaturer og eventuelt overlapp.
+- Vis kanaloversikt viser navn, kanaltype og absolutt DMX-adresse.
+- Antall lagrede scener/makroer med referanse til armaturet vises.
+- Oversikten følger endringene i redigeringsfeltene uten å endre live-output.
+  Selve endringene lagres først med den eksisterende Lagre armatur-knappen.
+
+WLED-armatur
+- Navn, vertsadresse, forventet MAC, status og segmenter.
+- Status/segmenter kommer fra eksisterende tilkobling; segmenter vises bare
+  når den lagrede fysiske enheten er verifisert. En endret IP/MAC merkes
+  som ikke verifisert frem til ordinær lagring og identitetskontroll.
+
+TEST
+python tests/test_fixture_overview.py
+Kjøres offscreen med simulator og midlertidige prosjektdata, uten fysisk utstyr.

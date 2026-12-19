@@ -1,0 +1,20 @@
+ELC+ – Spilleranimasjon
+
+Bruk oppdateringen sammen med forrige versjon (Fargehjul / Popup).
+Pakk ut ZIP-filen i prosjektmappen ELC_plus, og erstatt filene i ui/
+og tests/. Data, tema, armaturmodeller, scener og sekvenser berøres ikke.
+Ingen nye Python-biblioteker.
+
+- Kun ikonflisen til venstre løftes og flippes (420 ms), når spilleren
+  bytter til en annen hovedscene, sekvens, makro eller modus.
+- Neste trinn i samme sekvens, fremdrift, tid og gjentatt valg av samme
+  scene utløser ikke flip.
+- Flash har separat lynsymbol og gul ramme, og blokkerte Flash vises
+  nedtonet med gjennomstreket lyn. Hovedikon og fremdriftsring beholdes.
+- Tekst glir opp/inn med en kort fade (220 ms) ved innholdsendringer,
+  uten at klokke eller Flash-status animeres for hver oppdatering.
+- Spillerens faste høyde og knappene rundt den er uendret.
+- Begge animasjonene kan slås av med UI_ANIMATIONS = False i theme.py.
+
+Start ELC+ som vanlig. Prøv to forskjellige scener, en sekvens med
+flere trinn og Flash under avspilling.

@@ -38,7 +38,6 @@ def mode_icon(mode,progress,flash):
     if mode.startswith('TAKEOVER'): return 'takeover'
     if progress is not None: return 'play'
     if mode=='BLACKOUT': return 'stop'
-    if flash.startswith('Flash aktiv'): return 'flash'
     if 'MAKRO' in mode: return 'macro'
     if 'SCENE' in mode: return 'scene'
     if 'OPPSETT' in mode: return 'layers'
@@ -58,6 +57,7 @@ class PlayerArtwork(W.QWidget):
     def __init__(self,parent):
         super().__init__(parent)
         self.state=None
+        self.flash_state=''
         self.setFixedWidth(104)
         self.setMinimumHeight(108)
         self.setSizePolicy(W.QSizePolicy.Policy.Fixed,W.QSizePolicy.Policy.Expanding)
@@ -67,10 +67,17 @@ class PlayerArtwork(W.QWidget):
         if self.state==state:return
         self.state=state
         tooltip='Fremdrift i det aktive trinnet. Den vannrette tidslinjen viser hele sekvensen.' if step_progress is not None else 'Status for lysoppsettet.'
-        if kind=='flash':tooltip='Flash aktiv.'
         if self.toolTip()!=tooltip:self.setToolTip(tooltip)
         self.setAccessibleName(f'Trinn {index} av {count}' if count else 'Spillerstatus')
         self.update()
+
+    def set_flash(self,text):
+        state='blocked' if text.startswith('Flash holdt') else 'active' if text.startswith('Flash aktiv') else ''
+        if state!=self.flash_state:
+            self.flash_state=state
+            self.setAccessibleDescription(text)
+            self.update()
+        elif self.accessibleDescription()!=text:self.setAccessibleDescription(text)
 
     def paintEvent(self,event):
         if self.state is None:return
@@ -104,6 +111,22 @@ class PlayerArtwork(W.QWidget):
             p.drawRoundedRect(C.QRectF(center.x()-13,center.y()-13,26,26),4,4)
         else:
             draw_icon(p,kind,C.QRectF(center.x()-19,center.y()-19,38,38),accent)
+        # Flash is a separate temporary overlay. It never replaces the base
+        # icon or progress ring, and never starts the flip animation.
+        if self.flash_state:
+            blocked=self.flash_state=='blocked'
+            color=theme.MUTED if blocked else theme.WARNING_TEXT
+            badge=C.QRectF(rect.right()-26,rect.top()+5,21,21)
+            fill=theme.mix(theme.CANVAS,color,.22)
+            p.setPen(G.QPen(G.QColor(color),1))
+            p.setBrush(G.QColor(fill));p.drawRoundedRect(badge,6,6)
+            draw_icon(p,'flash',badge.adjusted(3,3,-3,-3),color)
+            if blocked:
+                p.setPen(G.QPen(G.QColor(color),1.6))
+                p.drawLine(badge.topLeft()+C.QPointF(3,3),badge.bottomRight()-C.QPointF(3,3))
+            else:
+                p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(G.QPen(G.QColor(color),1.5))
+                p.drawRoundedRect(rect.adjusted(1,1,-1,-1),9,9)
         p.end()
 
 
@@ -152,15 +175,16 @@ class PlayerTimeline(W.QProgressBar):
         p.end()
 
 def player_identity(view):
-    """Only meaningful face changes animate; countdown/progress never do."""
-    return tuple(view.get(k,'') for k in ('mode','title','detail','flash','under'))
+    """A different main scene/sequence/macro/mode, not a step or Flash."""
+    return (view.get('mode','').split(' · ',1)[0],view.get('title',''))
 
 
 class PlayerFlip(W.QGraphicsEffect):
-    """Draw a lifted, two-sided card without changing the native widget layout.
+    """Draw the lifted icon tile without changing the native widget layout.
 
     The front is a snapshot just before the state changes. The reverse is the
-    current, live Qt widget, so its progress, stop button and status stay current.
+    current, live artwork. The surrounding player, including the stop button,
+    is never transformed.
     """
     def __init__(self, card):
         super().__init__(card)
@@ -209,24 +233,26 @@ class PlayerFlip(W.QGraphicsEffect):
         self.phase=float(value);self.update()
 
     def boundingRectFor(self,rect):
-        return rect.adjusted(-9,-10,9,9)
+        return rect.adjusted(-9,-12,9,12)
 
     @staticmethod
     def projection(rect,phase):
-        # Lift first, flip around the horizontal axis, and land at the end.
+        # Lift first, turn around the vertical axis (like a door), then land.
         t=max(0.,min(1.,phase))
         lift=7*sin(pi*t)
         a=max(0.,min(1.,(t-.10)/.80))
         angle=pi*(a*a*(3-2*a))
         scale=max(.012,abs(cos(angle)))
-        skew=min(7.,rect.width()*.018)*sin(angle)
-        half=rect.height()*scale/2
-        y=rect.center().y()-lift
-        # Perspective is exaggerated slightly toward the nearest edge.
-        return G.QPolygonF([C.QPointF(rect.left()+skew,y-half),
-                            C.QPointF(rect.right()-skew,y-half),
-                            C.QPointF(rect.right()+skew,y+half),
-                            C.QPointF(rect.left()-skew,y+half)])
+        skew=min(4.,rect.height()*.018)*sin(angle)
+        # The near edge changes sides when the reverse face becomes visible.
+        if t>=.5:skew=-skew
+        half=rect.width()*scale/2
+        x=rect.center().x()
+        top=rect.top()-lift;bottom=rect.bottom()-lift
+        return G.QPolygonF([C.QPointF(x-half,top-skew),
+                            C.QPointF(x+half,top+skew),
+                            C.QPointF(x+half,bottom-skew),
+                            C.QPointF(x-half,bottom+skew)])
 
     def draw(self,painter):
         if self.front.isNull() or self.phase>=1:
@@ -235,15 +261,16 @@ class PlayerFlip(W.QGraphicsEffect):
         rect=self.sourceBoundingRect(Qt.CoordinateSystem.LogicalCoordinates)
         if rect.isEmpty():self.drawSource(painter);return
         quad=self.projection(rect,self.phase)
-        height=quad[3].y()-quad[0].y()
+        bounds=quad.boundingRect()
         painter.save()
         painter.setRenderHint(G.QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(G.QPainter.RenderHint.SmoothPixmapTransform)
         lift=sin(pi*self.phase)
         # Soft shadow underneath, inside the reserved layout margin.
         painter.setPen(Qt.PenStyle.NoPen)
-        shadow=C.QRectF(rect.left()+2,rect.center().y()-height/2+3,
-                        max(0.,rect.width()-4),height)
+        width=max(1.,bounds.width()-4)
+        shadow=C.QRectF(bounds.center().x()-width/2,bounds.top()+7*lift+3,
+                        width,bounds.height())
         for spread,alpha in ((5,12),(3,22),(1,36)):
             color=G.QColor('#000000');color.setAlpha(round(alpha*lift))
             painter.setBrush(color)

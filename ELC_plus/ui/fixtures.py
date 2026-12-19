@@ -4,6 +4,8 @@ from storage import *
 from ui import widgets as q
 from ui.widgets import messagebox, colorchooser, filedialog
 from ui.wheel_colors import valid_map
+from ui.fixture_overview import DMXOverview, WLEDOverview, host_overview, draft_dmx, references
+from ui.model_overview import ModelOverview, model_draft, model_usage, placement_preview
 
 
 class FixturePages:
@@ -142,10 +144,28 @@ class FixturePages:
 
     def model_editor(self,old=None):
         if not self.require_dev(): return
-        p=self.page('Opprett armaturmodell' if old is None else 'Rediger armaturmodell'); name=self.entry(p,'Modellnavn',old or ''); rows=[]; area=q.Frame(p,fg_color='transparent'); area.pack(fill='x',pady=8)
+        p=self.page('Opprett armaturmodell' if old is None else 'Rediger armaturmodell')
+        host=q.Frame(p,fg_color=theme.PANEL,corner_radius=12,border_width=1,border_color=theme.BORDER)
+        host.pack(anchor='w',padx=8,pady=(2,10))
+        overview=ModelOverview(host);host.layout().addWidget(overview,0,0);overview.fit_viewport(host,p)
+        name=self.entry(p,'Modellnavn',old or ''); rows=[]; area=q.Frame(p,fg_color='transparent'); area.pack(fill='x',pady=8)
         q.Label(area,text='DMX-kanaler · bruk pilene for å endre kanalrekkefølge',font=('Arial',15,'bold')).pack(anchor='w',padx=8,pady=(0,4))
         groups=copy.deepcopy(self.data.get('model_groups',{}).get(old,[])); placements=[]
         group_area=q.Frame(p); group_area.pack(fill='x',before=area,pady=6)
+        usage=model_usage(self.data,old); placement_cache=[None,()]; ready=False
+        def refresh_overview(*_):
+            if not ready:return
+            count=len(rows)
+            if placement_cache[0]!=count:
+                placement_cache[:]=[count,placement_preview(self.data,old,count)]
+            channels=[dict(role=item[1].get(),name=item[7].get(),effect_category=item[6].get(),
+                           control_count=len(item[5])) for item in rows]
+            overview.update_draft(model_draft(self.data,old,name.get(),channels,[item[11] for item in rows],
+                                              len(groups),usage,placement_cache[1]))
+        def go_to_channel(index):
+            if 0<=index<len(rows):p.ensureWidgetVisible(rows[index][3],12,16)
+        overview.channel_requested.connect(go_to_channel)
+        name.textChanged.connect(refresh_overview)
         def locations(): return VIS+[g['name'] for g in groups]
         def refresh_groups():
             for opt in placements:
@@ -179,6 +199,7 @@ class FixturePages:
                 while 'Meny '+str(n) in locations(): n+=1
                 groups.append(dict(name='Meny '+str(n),id=uuid.uuid4().hex,open=False)); refresh_groups()
             self.btn(group_area,'+ Opprett meny',add_group)
+            refresh_overview()
         refresh_groups()
         def refresh_channels():
             for item in rows: item[8].pack_forget()
@@ -187,6 +208,7 @@ class FixturePages:
                 item[3].configure(text=f'Kanal {i+1}')
                 item[9].configure(state='normal' if i>0 else 'disabled')
                 item[10].configure(state='normal' if i+1<len(rows) else 'disabled')
+            refresh_overview()
         def move_channel(item,delta):
             i=rows.index(item); j=i+delta
             if 0<=j<len(rows):
@@ -246,8 +268,9 @@ class FixturePages:
                     else: options.pack_forget()
                 kind.configure(command=show_options); show_options(kind.get())
                 item=(wrapper,kind,fields,restore,vis,ctrl.get('id',uuid.uuid4().hex),option_rows); widgets.append(item)
-                def delete(): widgets.remove(item); wrapper.destroy()
+                def delete(): widgets.remove(item); wrapper.destroy(); refresh_overview()
                 q.Button(line,text='−',width=28,command=delete).pack(side='right')
+                refresh_overview()
             q.Label(extra,text='Kontrolltype | Navn | Av/slipp | På/verdi | Farge | Flash | Synlighet').pack(anchor='w')
             for ctrl in controls(c): add_control(ctrl)
             self.btn(extra,'+ Legg til kontroll',add_control)
@@ -295,11 +318,16 @@ class FixturePages:
             if len(rows)>1: rows[-2][10].configure(state='normal')
             up.configure(state='normal' if len(rows)>1 else 'disabled')
             down.configure(state='disabled')
+            role.currentTextChanged.connect(refresh_overview)
+            cat.currentTextChanged.connect(refresh_overview)
+            channel_label.textChanged.connect(refresh_overview)
+            refresh_overview()
         for j,c in enumerate(self.data['models'].get(old,[])): add(c,j)
         if old is None:
             for role in ['Pan','Tilt','Dimmer']:
                 add(dict(role=role,min=0,max=255,off=0,choices=''))
         self.btn(p,'+ Legg til DMX-kanal',add)
+        ready=True;refresh_overview()
         def save():
             try:
                 n=name.get().strip(); assert n and rows and len(rows)<=512,'Oppgi navn og 1–512 kanaler'; assert n==old or n not in self.data['models'],'Modellnavnet finnes allerede'; channels=[]
@@ -438,15 +466,21 @@ class FixturePages:
         if not self.require_dev(): return
         device=next((d for d in self.data.get('wled_devices',[]) if d['id']==ident),{})
         p=self.page('Rediger WLED-armatur' if device else 'Legg til WLED-armatur')
+        overview=host_overview(p,WLEDOverview,references(self.data,device.get('id')))
         name=self.entry(p,'Navn',device.get('name',''))
         host=self.entry(p,'IP-adresse eller vertsnavn',device.get('host',''))
         mac=self.entry(p,'Forventet MAC-adresse',format_mac(device['mac']) if device.get('mac') else '')
-        q.Label(p,text='MAC identifiserer den fysiske ESP32-en. Behold MAC når IP-adressen endres. Uten bekreftet MAC sendes ingen lyskommandoer.',wraplength=620,justify='left').pack(anchor='w',padx=8,pady=6)
+        def refresh_overview(*_):
+            worker=self.wled_workers.get(wled_key(device)) if device else None
+            overview.set_details(name.get(),host.get(),mac.get(),device,worker.status() if worker is not None else {})
+        for field in (name,host,mac):field.textChanged.connect(refresh_overview)
+        refresh_overview()
+        q.Label(p,text='MAC identifiserer den fysiske ESP32-en. Behold MAC når IP-adressen endres. Uten bekreftet MAC sendes ingen lyskommandoer.',wraplength=480,justify='left').pack(anchor='w',padx=8,pady=6)
         if device:
             key=wled_key(device); worker=self.wled_workers[key]
             ident_box=q.Frame(p,fg_color=theme.PANEL); ident_box.pack(fill='x',padx=8,pady=8)
             q.Label(ident_box,text='Enhet funnet på lagret adresse',font=('Arial',16,'bold')).pack(anchor='w',padx=10,pady=(8,2))
-            detected=q.Label(ident_box,text='',wraplength=600,justify='left'); detected.pack(anchor='w',padx=10,pady=4)
+            detected=q.Label(ident_box,text='',wraplength=480,justify='left'); detected.pack(anchor='w',padx=10,pady=4)
             def use_detected():
                 try:
                     if normalize_host(host.get())!=device['host']:
@@ -459,6 +493,7 @@ class FixturePages:
             cache=[None]
             def update():
                 info=worker.status(); seen=info.get('observed_mac')
+                overview.set_details(name.get(),host.get(),mac.get(),device,info)
                 msg=info['message']
                 if seen:
                     msg+='\n'+(info.get('device_name') or 'WLED')+' · '+format_mac(seen)
@@ -467,7 +502,7 @@ class FixturePages:
                     detected.configure(text=value[0],text_color=value[1]); use_button.configure(state='normal' if value[2] else 'disabled'); cache[0]=value
             self.wled_card_updates.append(update); update()
         else:
-            q.Label(p,text='Du kan lagre uten MAC og bekrefte enheten etter at den er funnet. Kontroller at det er riktig ESP32 før du godkjenner den.',wraplength=620,justify='left').pack(anchor='w',padx=8,pady=6)
+            q.Label(p,text='Du kan lagre uten MAC og bekrefte enheten etter at den er funnet. Kontroller at det er riktig ESP32 før du godkjenner den.',wraplength=480,justify='left').pack(anchor='w',padx=8,pady=6)
         def save():
             try:
                 n=name.get().strip()
@@ -503,7 +538,18 @@ class FixturePages:
     def fixture_editor(self,i=None,duplicate=False):
         if not self.require_dev(): return
         if not self.data['models']:return self.model_editor()
-        f=self.data['fixtures'][i] if i is not None else {}; p=self.page('Legg til armatur' if i is None else 'Rediger armatur'); n=self.entry(p,'Navn',(f.get('name','')+' kopi') if duplicate else f.get('name','')); m=q.OptionMenu(p,values=list(self.data['models'])); m.set(f.get('model',next(iter(self.data['models'])))); m.pack(fill='x',padx=8); u=self.entry(p,'Univers (1–8)',f.get('universe',1)); a=self.entry(p,'Startadresse (1–512)',f.get('address',1)); inv=[]
+        f=self.data['fixtures'][i] if i is not None else {}
+        p=self.page('Legg til armatur' if i is None else 'Rediger armatur')
+        edited_id=f.get('id') if not duplicate else None
+        overview=host_overview(p,DMXOverview,references(self.data,edited_id))
+        n=self.entry(p,'Navn',(f.get('name','')+' kopi') if duplicate else f.get('name',''))
+        m=q.OptionMenu(p,values=list(self.data['models'])); m.set(f.get('model',next(iter(self.data['models'])))); m.pack(fill='x',padx=8)
+        u=self.entry(p,'Univers (1–8)',f.get('universe',1)); a=self.entry(p,'Startadresse (1–512)',f.get('address',1)); inv=[]
+        def refresh_overview(*_):
+            overview.update_draft(draft_dmx(self.data,n.get(),m.get(),u.get(),a.get(),i if not duplicate else None))
+        for field in (n,u,a):field.textChanged.connect(refresh_overview)
+        m.currentTextChanged.connect(refresh_overview)
+        refresh_overview()
         for axis in ['pan','tilt']:
             v=q.BoolVar(value=f.get('invert_'+axis,False)); q.CheckBox(p,text='Inverter '+axis,variable=v).pack(anchor='w',pady=5); inv.append(v)
         def save():

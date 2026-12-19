@@ -1,7 +1,15 @@
-Movinghead · Art-Net-demo
-========================
-Pakk ut i en separat mappe.
-Start med: python movinghead_artnet_demo.py
+Movinghead Rounded · Art-Net-demo
+=================================
+Ny modell med avrundet, tønneformet lampehus, innfelt lilla linse,
+sammenhengende U-bøyle, skrånende sokkel og integrerte motorhus.
+Modellen er inspirert av referansebildet, men er ikke et målsatt
+produktdesign. Linsefargen er illustrativ (ikke koblet til DMX-farge).
+DMX-tilordning, Art-Net og motorberegning er uendret.
+Fast kamera. Ingen nye biblioteker eller 3D-modellfiler.
+
+Pakk ut i en separat mappe. På Windows, start Start_Demo.bat
+(den oppretter ved behov et Python-miljø og installerer PySide6).
+Alternativt: python movinghead_artnet_demo.py
 Krever PySide6-Essentials (samme som ELC+). Om nødvendig:
     python -m pip install "PySide6-Essentials>=6.8,<7"
 

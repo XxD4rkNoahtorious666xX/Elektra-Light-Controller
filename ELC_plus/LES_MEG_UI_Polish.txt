@@ -1,0 +1,31 @@
+ELC+ PySide6 – UI-oppgradering
+
+Bygger videre på ELC+ med fargehjul, popup-meny og spillerens sideflip.
+Pakk ut arkivet i prosjektmappen ELC_plus og overskriv filene i ui/.
+Nye moduler: ui/polish.py og ui/topology.py.
+Ingen endringer i theme.py, data.json, lysmotor, API, WLED- eller DMX-protokoller.
+Ingen nye biblioteker utover eksisterende PySide6.
+
+1. Armaturkort: fargeskjær fra ferdigberegnede DMX-verdier (RGB/RGBW,
+   dimmer eller fargehjul med kjent fargekart) og ønsket WLED-utgang.
+   Dimmer 0 gir ikke skjær. Ukjent fargehjul gjettes ikke. Shutter,
+   strobe, gobo og WLED-effektens interne optiske animasjon simuleres ikke.
+2. Scener: aktiv scene har en roterende lysende kant.
+3. Flash: kort lysbølge og gul ramme når Flash holdes. Grå når blokkert
+   av Takeover. Både makro-Flash og kanal-Flash i armaturpopup.
+4. Sidebytte: kort sideveis fade/slide av den forrige siden; spilleren
+   og menyen er ikke del av overgangen. Avbrytes ved ny betjening.
+5. Spiller: faste aktivitetsbrikker for Takeover, makrotrinn/sist brukt
+   makro og holdte Flash-knapper. Makro-trigger skriver verdier én gang,
+   og betegnes derfor ikke som en kontinuerlig aktiv makro. Flash-prioritet
+   vises som F0–F4; brikken betyr holdt, ikke at alle kanaler vinner.
+6. Tilkoblinger (Dev-mode): faktisk status og logiske signalveier for
+   TCP/API, web, uDMX, Art-Net og konfigurerte WLED-enheter. Klikk på en
+   node for detaljene. EKS er en mulig TCP-klient, men API identifiserer
+   ikke klienter ved systemnavn. Ingen ny nettverksskanning.
+
+UI_ANIMATIONS = False i theme.py deaktiverer tidsbaserte animasjoner
+ved oppstart; statisk status og fargeindikasjon beholdes.
+
+Test: python tests/test_ui_polish.py
+Testen bruker simulering og midlertidige data, ikke fysisk lysutgang.

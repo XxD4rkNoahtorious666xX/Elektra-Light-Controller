@@ -105,6 +105,71 @@ def label(p,rect,text,color=theme.TEXT,size=11,bold=False,right=False):
     p.drawText(rect,int(align),text)
 
 
+class PositionPlot(W.QWidget):
+    """Classic pan/tilt point and crosshair for the settings panel only."""
+    def __init__(self,parent,controller,index,fixture,model):
+        super().__init__(parent)
+        self.controller=controller;self.index=index;self.fixture=fixture;self.model=model
+        self.setFixedHeight(112)
+        self.setMinimumWidth(0)
+        self.setSizePolicy(W.QSizePolicy.Policy.Expanding,W.QSizePolicy.Policy.Fixed)
+        self.sampled=None
+        self.setAccessibleName('Posisjonsplott for pan og tilt')
+        self.setToolTip('Utgående DMX-posisjon, ikke en fysisk måling. '
+                        'Pan vises horisontalt, Tilt vertikalt fra 0 øverst til 255 nederst. '
+                        'Fine-kanaler er inkludert. Manglende akse holdes i midten. '
+                        'Takeover, Flash og effekter vises slik de faktisk sendes.')
+        self.sample()
+
+    def sample(self):
+        # Match the modern preview using the final emitted frame, rather
+        # than the underlying center values or an earlier motion calculation.
+        view=dmx_visual_state(self.controller,self.index,self.fixture,self.model)
+        value={k:view[k] for k in ('pan','tilt','source')}
+        if value!=self.sampled:
+            self.sampled=value;self.update()
+
+    def plot_rect(self):
+        return C.QRectF(13,27,max(1,self.width()-26),max(1,self.height()-51))
+
+    def dot_position(self):
+        r=self.plot_rect();v=self.sampled or {}
+        pan=v.get('pan');tilt=v.get('tilt')
+        x=.5 if pan is None else max(0.,min(255.,pan))/255
+        y=.5 if tilt is None else max(0.,min(255.,tilt))/255
+        return C.QPointF(r.left()+r.width()*x,r.top()+r.height()*y)
+
+    def paintEvent(self,event):
+        v=self.sampled
+        if v is None:return
+        p=G.QPainter(self);p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
+        w=self.width();h=self.height()
+        r=C.QRectF(self.rect()).adjusted(.5,.5,-.5,-.5)
+        p.setPen(G.QPen(G.QColor(theme.BORDER),1))
+        p.setBrush(G.QColor(theme.PLOT_BACKGROUND));p.drawRoundedRect(r,7,7)
+        coords='  ·  '.join(f'{axis} {v[k]:.1f}'.removesuffix('.0')
+                            for axis,k in (('Pan','pan'),('Tilt','tilt')) if v[k] is not None)
+        source_color=theme.DANGER_SOFT if v['source']=='TAKEOVER' else theme.WARNING_TEXT if v['source']=='FLASH' else theme.MUTED
+        label(p,C.QRectF(9,3,max(0,w-99),17),coords,theme.TEXT,12,True)
+        label(p,C.QRectF(max(0,w-83),3,74,17),v['source'],source_color,10,True,True)
+        # The same centered crosshair and moving dot as the previous plot.
+        plot=self.plot_rect()
+        p.setPen(G.QPen(G.QColor(theme.GRAPH_GRID),1))
+        if v['pan'] is not None:
+            p.drawLine(C.QPointF(plot.left(),plot.center().y()),C.QPointF(plot.right(),plot.center().y()))
+        if v['tilt'] is not None:
+            p.drawLine(C.QPointF(plot.center().x(),plot.top()),C.QPointF(plot.center().x(),plot.bottom()))
+        if v['pan'] is not None and v['tilt'] is not None:
+            p.setPen(G.QPen(G.QColor(theme.BORDER),1,Qt.PenStyle.DotLine))
+            p.setBrush(Qt.BrushStyle.NoBrush);p.drawRect(plot)
+        p.setPen(Qt.PenStyle.NoPen);p.setBrush(G.QColor(theme.ACCENT))
+        if v['pan'] is not None or v['tilt'] is not None:p.drawEllipse(self.dot_position(),5,5)
+        axes_text='  ·  '.join(text for k,text in (('pan','Pan →'),('tilt','Tilt ↓')) if v[k] is not None)
+        label(p,C.QRectF(9,h-18,w-18,14),axes_text,theme.MUTED,10)
+        label(p,C.QRectF(9,h-18,w-18,14),'0–255',theme.MUTED,10,right=True)
+        p.end()
+
+
 class FixtureVisual(W.QWidget):
     clicked=C.Signal()
     def __init__(self,parent,controller,index,fixture,model):

@@ -7,6 +7,7 @@ import theme
 from ui import widgets as q
 from ui.connections import connection_status, COLORS
 from storage import SIMULATE
+from ui.polish import Ripple, animations
 
 
 def draw_icon(p,kind,rect,color):
@@ -81,10 +82,21 @@ class PanelTile(q.Button):
         self.hover_animation.setDuration(120);self.hover_animation.setEasingCurve(C.QEasingCurve.Type.OutCubic)
         self.hover_animation.valueChanged.connect(self._hover_frame)
         self.setToolTip('<p>'+escape(title)+'<br>'+escape(subtitle)+'</p>')
+        self._chase_phase=0.
+        self.chase_timer=C.QTimer(self);self.chase_timer.setInterval(50)
+        self.chase_timer.timeout.connect(self._chase_frame)
+        self.ripple=Ripple(self)
+        if self.kind=='flash':self.pressed.connect(self.ripple.start)
 
     def set_activity(self,text,color=theme.SUCCESS_TEXT):
+        # Distinguish a temporary Flash from persistent scene selection.
+        if self.kind=='flash' and text:
+            color=theme.MUTED if text=='BLOKKERT' else theme.WARNING_TEXT
         if (self.activity,self.activity_color)!=(text,color):
+            was=self.activity
             self.activity=text;self.activity_color=color
+            if self.kind=='flash' and text and not was and self.ripple.phase>=1:
+                self.ripple.start()
             self.setAccessibleDescription((text+' · ' if text else '')+self.subtitle)
             self.activity_animation.stop()
             self._start_edge=G.QColor(self._edge);self._end_edge=G.QColor(color if text else self.accent)
@@ -92,6 +104,23 @@ class PanelTile(q.Button):
             if getattr(theme,'UI_ANIMATIONS',True) and self.isVisible():
                 self.activity_animation.setStartValue(0.);self.activity_animation.setEndValue(1.);self.activity_animation.start()
             else:self._animation_frame(1.)
+            self._sync_chase()
+    def _sync_chase(self):
+        if self.kind=='scene' and self.activity=='AKTIV' and self.isVisible() and animations():
+            if not self.chase_timer.isActive():self.chase_timer.start()
+        else:self.chase_timer.stop()
+    def _chase_frame(self):
+        if not animations() or not self.isVisible():
+            self.chase_timer.stop();return
+        self._chase_phase=(self._chase_phase+10)%360
+        self.update()
+    def showEvent(self,event):
+        super().showEvent(event)
+        if hasattr(self,'chase_timer'):self._sync_chase()
+    def hideEvent(self,event):
+        if hasattr(self,'chase_timer'):
+            self.chase_timer.stop();self.ripple.reset()
+        super().hideEvent(event)
     def _animation_frame(self,value):
         t=float(value)
         self._edge=G.QColor.fromRgbF(*[a+(b-a)*t for a,b in zip(self._start_edge.getRgbF()[:3],self._end_edge.getRgbF()[:3])])
@@ -120,6 +149,21 @@ class PanelTile(q.Button):
         if self.isDown():fill=theme.mix(fill,edge,.28)
         p.setPen(G.QPen(G.QColor(edge),1.25+.75*self._strength))
         p.setBrush(G.QColor(fill));p.drawRoundedRect(r,8,8)
+        if self.kind=='scene' and self.activity=='AKTIV' and animations():
+            # A rotating highlight along the actual rounded edge.
+            grad=G.QConicalGradient(r.center(),self._chase_phase)
+            clear=G.QColor(edge);clear.setAlpha(0)
+            peak=G.QColor(theme.mix(edge,theme.TEXT,.65))
+            for at,value in ((0,clear),(.64,clear),(.85,G.QColor(edge)),(.91,peak),(1,clear)):
+                grad.setColorAt(at,value)
+            p.setPen(G.QPen(G.QBrush(grad),3));p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r.adjusted(.5,.5,-.5,-.5),8,8)
+        if self.kind=='flash':
+            if self.activity:
+                c=G.QColor(self.activity_color)
+                p.setPen(G.QPen(c,2));p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawRoundedRect(r.adjusted(1,1,-1,-1),7,7)
+            self.ripple.paint(p,r,theme.WARNING_TEXT)
         if self.hasFocus():
             p.setPen(G.QPen(G.QColor(theme.FOCUS),1,Qt.PenStyle.DotLine));p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r.adjusted(4,4,-4,-4),5,5)

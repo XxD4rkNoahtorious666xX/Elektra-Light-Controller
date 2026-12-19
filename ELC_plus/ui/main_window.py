@@ -2,7 +2,7 @@
 import theme
 from storage import *
 from html import escape
-from PySide6 import QtWidgets as W, QtGui as G
+from PySide6 import QtWidgets as W, QtGui as G, QtCore as C
 from PySide6.QtCore import Qt, QEvent, QRect, QSize
 from ui import widgets as q
 from ui.widgets import messagebox, colorchooser, filedialog
@@ -21,6 +21,7 @@ from ui.connections import ConnectionPages
 from ui.room_plan import RoomPlanPages
 from ui.modern import StatusStrip, PanelTile, icon
 from ui.player import PlayerArtwork, PlayerTimeline, timeline_state, mode_icon, stop_icon, PlayerFlip, player_identity
+from ui.polish import PageTransition, ActivityLayers, activity_layers, animations
 
 
 class _PlayerText(W.QLabel):
@@ -29,6 +30,14 @@ class _PlayerText(W.QLabel):
         super().__init__(parent)
         self._full_text = ''
         self._lines = lines
+        self._color=color
+        self._old_text='';self._old_color=color;self._phase=1.
+        self.text_animation=C.QVariantAnimation(self)
+        self.text_animation.setDuration(220)
+        self.text_animation.setStartValue(0.);self.text_animation.setEndValue(1.)
+        self.text_animation.setEasingCurve(C.QEasingCurve.Type.OutCubic)
+        self.text_animation.valueChanged.connect(self._animate_text)
+        self.text_animation.finished.connect(self.reset_transition)
         font = G.QFont('Arial')
         font.setPixelSize(size)
         font.setBold(bold)
@@ -41,16 +50,47 @@ class _PlayerText(W.QLabel):
         self.set_color(color)
 
     def set_color(self, color):
+        self._color=color
         self.setStyleSheet(f'color:{color}; background:transparent; border:0; padding:0;')
 
-    def set_full_text(self, value):
+    def set_full_text(self, value, animate=False):
         value = str(value)
         if value == self._full_text:
             return
+        previous=self.text()
+        previous_color=self._color
+        old_value=self._full_text
+        self.reset_transition()
         self._full_text = value
         # The complete text is available even for very long model warnings.
         self.setToolTip('<p>'+escape(value).replace('\n','<br>')+'</p>' if value else '')
         self._render()
+        if animate and previous!=self.text() and (old_value or value) and self.isVisible() and getattr(theme,'UI_ANIMATIONS',True):
+            self._old_text=previous;self._old_color=previous_color
+            self._phase=0.;self.text_animation.start();self.update()
+
+    def _animate_text(self,value):
+        self._phase=float(value);self.update()
+
+    def reset_transition(self):
+        self.text_animation.stop()
+        self._phase=1.;self._old_text=''
+        self.update()
+
+    def paintEvent(self,event):
+        if self._phase>=1.:
+            super().paintEvent(event);return
+        # Independent, clipped cross-slide inside the reserved text slot.
+        p=G.QPainter(self);p.setRenderHint(G.QPainter.RenderHint.TextAntialiasing)
+        p.setClipRect(self.contentsRect());p.setFont(self.font())
+        rect=C.QRectF(self.contentsRect());flags=int(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        shift=min(12.,rect.height()*.65);t=self._phase
+        p.setOpacity(1.-t);p.setPen(G.QColor(self._old_color));p.drawText(rect.translated(0,-shift*t),flags,self._old_text)
+        p.setOpacity(t);p.setPen(G.QColor(self._color));p.drawText(rect.translated(0,shift*(1.-t)),flags,self.text())
+        p.end()
+
+    def hideEvent(self,event):
+        self.reset_transition();super().hideEvent(event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -522,6 +562,37 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
 
 
     def page(self,title,scroll=True):
+        old=getattr(self,'scroll_page',None)
+        transition=getattr(self,'_page_transition',None)
+        if q._valid(transition):transition.cancel()
+        snapshot=None
+        old_rect=None
+        if (animations() and title!=getattr(self,'current_page',None)
+                and q._valid(old) and old.isVisible()
+                and not self.flashes and not self.preset_flash):
+            snapshot=old.grab()
+            old_rect=C.QRect(old.mapTo(self.body,C.QPoint(0,0)),old.size())
+        self._page_serial=getattr(self,'_page_serial',0)+1
+        serial=self._page_serial
+        if snapshot is not None and not snapshot.isNull():
+            def reveal():
+                if serial!=self._page_serial or getattr(self,'closing',False) or not animations():return
+                if self.flashes or self.preset_flash or self.sequence_takeover is not None:return
+                target=getattr(self,'scroll_page',None)
+                if not q._valid(target) or not target.isVisible() or target is old:return
+                new_rect=C.QRect(target.mapTo(self.body,C.QPoint(0,0)),target.size())
+                clipped=old_rect.intersected(new_rect)
+                if clipped.isEmpty():return
+                local=clipped.translated(-old_rect.topLeft())
+                dpr=snapshot.devicePixelRatio()
+                cropped=snapshot.copy(C.QRect(round(local.x()*dpr),round(local.y()*dpr),
+                                                round(local.width()*dpr),round(local.height()*dpr)))
+                cropped.setDevicePixelRatio(dpr)
+                if not q._valid(getattr(self,'_page_transition',None)):
+                    self._page_transition=PageTransition(self.body)
+                self._page_transition.start(cropped,clipped)
+            # pack/grid changes are coalesced on the first event-loop turn.
+            self.after(30,reveal)
         self.close_fixture_inspector(immediate=True)
         self.stop_effect_test()
         self.current_page=title; self.channel_rows=[]
@@ -650,26 +721,42 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
             notices.addWidget(self.player_under,1);notices.addWidget(self.player_flash,1)
             self.player_notices.setFixedHeight(self.player_under.height())
             layout.addWidget(self.player_notices)
+            self.player_layers=ActivityLayers(content)
+            layout.addWidget(self.player_layers)
             # Permanently reserve the full layout, including when idle or stopped.
             card.setFixedHeight(shell.sizeHint().height()+2)
-            self.player_flip=PlayerFlip(card)
-            card.setGraphicsEffect(self.player_flip)
+            self.player_flip=PlayerFlip(self.player_artwork)
+            self.player_artwork.setGraphicsEffect(self.player_flip)
             layout.addStretch(0)
         self.player_flip.reset()
         self.player_cache.pop('face',None)
+        for widget in (self.player_mode,self.player_title,self.player_detail,self.player_next,self.player_under,self.player_flash):
+            widget.reset_transition()
         self.player_card.pack(fill='x',padx=10,pady=(10,9))
         self.update_player()
 
 
     def update_player(self):
         self.refresh_panel_tiles()
+        for _,_,button in self.flashes.values():
+            if q._valid(button) and hasattr(button,'set_flash_status'):
+                button.set_flash_status(True,self.sequence_takeover is not None)
+        transition=getattr(self,'_page_transition',None)
+        if (self.flashes or self.preset_flash or self.sequence_takeover is not None) and q._valid(transition) and transition.isVisible():
+            transition.cancel()
         card=getattr(self,'player_card',None)
         if card is None or not card.winfo_exists() or not card.winfo_manager(): return
         view=self.player_view()
+        layers=activity_layers(self)
+        self.player_layers.set_layers(layers)
         cache=self.player_cache
         identity=player_identity(view)
-        changed=cache.get('face') not in (None,identity)
-        front=self.player_flip.prepare() if changed else None
+        initialized='face' in cache
+        changed=initialized and cache['face']!=identity
+        flash_changed=cache.get('flash','')!=view['flash']
+        # A channel Flash can legally interrupt a sequence or change the
+        # underlying manual state. That transition is still not a Flash flip.
+        front=self.player_flip.prepare() if changed and not flash_changed else None
         cache['face']=identity
         def update(key,value,fn):
             if key not in cache or cache[key]!=value:
@@ -677,9 +764,10 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         for key,widget in [('mode',self.player_mode),('title',self.player_title),
                            ('timer',self.player_timer),('under',self.player_under),
                            ('flash',self.player_flash)]:
-            update(key,view[key],widget.set_full_text)
+            animate=initialized and key in ('mode','title','under')
+            update(key,view[key],lambda value,widget=widget,animate=animate:widget.set_full_text(value,animate=animate))
         detail=view['detail'].replace(' · Modellvarsel:','\nModellvarsel:',1)
-        update('detail',detail,self.player_detail.set_full_text)
+        update('detail',detail,lambda value:self.player_detail.set_full_text(value,animate=initialized))
         update('detail_color',theme.WARNING_TEXT if 'Modellvarsel:' in detail else theme.DETAIL_TEXT,self.player_detail.set_color)
         update('accent',view['accent'],self.player_mode.set_color)
         update('border',view['border'],lambda color:card.configure(border_color=color))
@@ -687,12 +775,15 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         update('stop_visible',bool(view['stop']),self.player_stop_btn.setVisible)
         update('progress_visible',view['progress'] is not None,self.player_progress_box.setVisible)
         update('under_visible',bool(view['under']),self.player_under.setVisible)
-        update('flash_visible',bool(view['flash']),self.player_flash.setVisible)
+        # Actual Flash names are already visible in their own chips. Keep
+        # legacy text available in the label/tooltip for status consumers.
+        update('flash_visible',bool(view['flash']) and not any(x[0]=='flash' for x in layers),self.player_flash.setVisible)
         durations,index,count,step_progress,next_text=timeline_state(self,view)
-        update('next',next_text,self.player_next.set_full_text)
+        update('next',next_text,lambda value:self.player_next.set_full_text(value,animate=initialized))
         kind=mode_icon(view['mode'],view['progress'],view['flash'])
-        artwork_accent=theme.WARNING_TEXT if kind=='flash' else theme.ACCENT if view['accent']==theme.MUTED else view['accent']
+        artwork_accent=theme.ACCENT if view['accent']==theme.MUTED else view['accent']
         self.player_artwork.set_state(kind,artwork_accent,step_progress,index,count)
+        self.player_artwork.set_flash(view['flash'])
         self.player_progress.set_segments(durations,view['accent'])
         if view['progress'] is not None:
             update('progress',round(view['progress']*1000),self.player_progress.setValue)

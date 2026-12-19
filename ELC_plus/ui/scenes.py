@@ -5,6 +5,7 @@ from storage import *
 from ui import widgets as q
 from ui.widgets import messagebox, colorchooser, filedialog
 from ui.sequence_timeline import SequenceTimeline, valid_seconds
+from ui.snapshot_card import SnapshotCard
 
 
 class SceneSequencePages:
@@ -37,14 +38,9 @@ class SceneSequencePages:
 
     def scenes_page(self):
         p=self.page('Scener')
-        # Fixed toolbar outside the scrolling scene and preset grids.
-        toolbar=q.Frame(self.body,fg_color=theme.PANEL); toolbar.pack(fill='x',padx=10,pady=4,before=p._parent_frame)
-        q.Button(toolbar,text='Lagre nåværende oppsett',command=self.save_show_snapshot,fg_color=theme.SUCCESS,height=42).pack(side='left',expand=True,fill='x',padx=6,pady=8)
-        self.snapshot_restore=q.Button(toolbar,text='Gjenopprett oppsett',command=self.restore_show_snapshot,height=42,state='normal' if SHOW_SNAPSHOT.exists() else 'disabled')
-        self.snapshot_restore.pack(side='left',expand=True,fill='x',padx=6,pady=8)
-        try: status='Lagret: '+json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8'))['saved']
-        except Exception: status='Ingen gyldig lagring ennå'
-        self.snapshot_status=q.Label(self.body,text=status); self.snapshot_status.pack(before=p._parent_frame,anchor='w',padx=18)
+        # Fixed, read-only summary plus existing single-slot snapshot actions.
+        self.snapshot_card=SnapshotCard(self.body,SHOW_SNAPSHOT,self.save_show_snapshot,self.restore_show_snapshot)
+        self.snapshot_card.pack(fill='x',padx=10,pady=4,before=p._parent_frame)
         self.btn(p,'Til lysstyring',self.control)
         q.Label(p,text='Makroknapper',font=('Arial',20,'bold')).pack(anchor='w',padx=8,pady=(16,4))
         if self.dev_mode: self.btn(p,'+ Ny makroknapp',self.preset_button_editor)
@@ -248,8 +244,9 @@ class SceneSequencePages:
             tmp.write_text(json.dumps(snapshot,ensure_ascii=False,indent=2),encoding='utf-8')
             tmp.replace(SHOW_SNAPSHOT)
         except Exception as e: return self.error(e)
-        self.snapshot_status.configure(text='Lagret: '+snapshot['saved'])
-        self.snapshot_restore.configure(state='normal')
+        card=getattr(self,'snapshot_card',None)
+        if self.current_page=='Scener' and q._valid(card):
+            card.set_snapshot(snapshot,action='save')
         self.playback_message('Nåværende oppsett lagret')
 
 
@@ -272,6 +269,9 @@ class SceneSequencePages:
         detail=self.scene_note_text(notes)
         self.player_source=('snapshot','Lagret oppsett','Gjenopprettet fra '+str(snapshot.get('saved','lagring'))+(' · '+detail if detail else ''))
         self.playback_message('Lagret oppsett gjenopprettet'+(' · '+detail if detail else ''))
+        card=getattr(self,'snapshot_card',None)
+        if self.current_page=='Scener' and q._valid(card):
+            card.set_snapshot(snapshot,action='restore',notes=detail)
 
 
     def show_page(self):
