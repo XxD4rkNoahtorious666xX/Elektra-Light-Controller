@@ -1532,7 +1532,9 @@
       "sequence_takeover": true,
       "api_enabled": false,
       "web_enabled": true,
-      "api_name": "scene_1"
+      "api_name": "scene_1",
+      "sequence_folder": "af37a6bd43474e00b67513419fc1616a",
+      "sequence_hidden": false
     },
     {
       "name": "ice",
@@ -1860,5 +1862,25 @@
       }
     }
   },
-  "wled_devices": []
+  "wled_devices": [],
+  "scene_folders": [
+    {
+      "id": "e8315ffecfec4ca190b5d2ff0043a26c",
+      "name": "Standard",
+      "hidden": false
+    }
+  ],
+  "scene_meta": {
+    "spot": {
+      "folder": "e8315ffecfec4ca190b5d2ff0043a26c",
+      "hidden": false
+    }
+  },
+  "sequence_folders": [
+    {
+      "id": "af37a6bd43474e00b67513419fc1616a",
+      "name": "takeovers",
+      "hidden": false
+    }
+  ]
 }

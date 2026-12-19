@@ -1,0 +1,34 @@
+ELC+ · Armaturplan v2
+====================
+Oppdatering til eksisterende Armaturplan (PySide6).
+
+Lukk ELC+ og ta normalt en sikkerhetskopi. Pakk ZIP-filen ut
+i samme mappe som main.py, slik at room_aim.py og ui/room_plan.py
+erstattes. Ingen prosjektdata, tema, kalibreringer eller andre
+innstillinger erstattes. Krever at den første Armaturplan-
+oppdateringen allerede er installert.
+
+Romstørrelse
+------------
+Dev-mode > Armaturplan > Romstørrelse. Oppgi de faktiske målene
+i meter (opptil 250 x 250 m). Nye rom uten tidligere oppsett
+starter på 16 x 12 m; eksisterende mål beholdes. Ved reduksjon
+av romstørrelse må plasseringer utenfor nye grenser justeres.
+
+Kartet kan zoomes til 150 %, 200 % eller 300 %. Tilpass kart viser
+hele rommet. Ved zoom kan du bla med rullefeltene. Skjul liste
+gir kartet mer bredde, uten å endre valgte armaturer.
+
+X/Y/Z-mål
+---------
+Skriv målets X-, Y- og Z-koordinater i meter i de tre feltene
+under kartet. Nullpunktet er øvre venstre hjørne; X øker mot høyre,
+Y nedover på kartet og Z opp fra gulvet. Z er målhøyden. Tast inn
+verdiene, merk movingheadene, og trykk Sikt mot mål. Å endre
+koordinatene flytter bare målmarkøren, ikke fysiske lys – også
+når Klikksikting er på. Et klikk i kartet oppdaterer X/Y-feltene
+og flytter lysene hvis Klikksikting er på. Armaturets egne
+koordinater kan fortsatt skrives i Kalibrer markert i Dev-mode.
+
+Testet i simulering. Test fysisk kalibrering med lys avslått.
+Ingen nye Python-biblioteker.

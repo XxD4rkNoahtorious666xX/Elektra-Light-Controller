@@ -1,0 +1,70 @@
+ELC+ | Armaturplan og klikksikting
+=================================
+
+OPPDATERING
+1. Lukk ELC+ og ta sikkerhetskopi av prosjektmappen.
+2. Pakk ZIP-filen ut i roten til eksisterende ELC+ (PySide6).
+   Godta erstatning av engine.py og ui/main_window.py.
+   room_aim.py og ui/room_plan.py er nye.
+   Ingen data.json, theme.py, ikoner, Art-Net-oppsett eller andre
+   brukerfiler erstattes.
+3. Start main.py. Åpne Armaturplan fra sidemenyen.
+
+OPPSETT (DEV-MODE)
+* Velg Romstørrelse og angi X-bredde/Y-dybde i meter.
+* Marker ett movinghead i listen og velg Plasser markert på kart.
+  Klikk på den faktiske plasseringen. Alternativt Kalibrer markert.
+* Angi armaturets monteringshøyde, monteringsretning (henger/står),
+  fulle pan- og tilt-vinkelområder fra armaturmanualen, og fysisk
+  DMX-kalibrering. Disse verdiene må måles/kalibreres per armatur.
+* Kartets øvre venstre hjørne er (0,0). X øker mot høyre, Y nedover,
+  Z opp fra gulvet. Retning 0 grader er opp på kartet, 90 grader høyre.
+* Pan-referanse er fysisk DMX-verdi ved kjent retning. Retningen
+  er den motorens positive tilt-retning fra loddrett peker mot.
+  Ved reversert tilt gjelder negativ fysisk tilt-retning.
+* Tilt loddrett er den fysiske DMX-verdien når armaturet peker rett
+  ned (hengende) eller opp (stående). Fullt vinkelområde er hele
+  mekaniske bevegelsesområdet ved DMX 0 til 255.
+* De to "Bruk gjeldende ... DMX"-knappene leser utgangsverdiene uten
+  å flytte lampen. Desimaler gir finjustering ved 16-bit.
+  Reverser fysisk pan/tilt hvis motorretningen er motsatt konvensjonen.
+  Eksisterende "Inverter pan/tilt" i armaturkonfigurasjonen
+  kompenseres automatisk ved oversetting til vanlig lysstyring.
+* Lagre. Kalibrering flytter ikke lampen. Standardverdiene 540/270
+  grader er bare et utgangspunkt, ikke målte data. Test bevegelsen
+  med lampenes lys avslått, og kontroller riktige retninger og grenser.
+
+BRUK
+* Marker ønskede kalibrerte armaturer med avkryssing, eller trykk Alle.
+* Målhøyde angis i meter (0 = gulvet).
+* Klikk i kartet for å velge et mål. "Sikt mot mål" sender målet.
+  Aktiver Klikksikting aktiv dersom hvert klikk skal flytte armaturene
+  direkte. Direkte klikksikting er av hver gang siden åpnes.
+* Blå streker viser beregnet retning fra gjeldende DMX-utgang;
+  gule stiplede streker viser valgt mål. Dette er ikke en fysisk
+  posisjonsmåling eller måling av lysstrålen. Avstanden mellom
+  armaturets optiske sentrum og aksekrysset modelleres ikke.
+* Armaturer som ikke kan nå målet, flyttes ikke. Ugyldig/manglende
+  kalibrering og modeller uten både Pan og Tilt kan ikke velges.
+  Hvis armaturmodellens navn/kanalroller endres, må kalibreringen
+  bekreftes på nytt. Endringer i kontrollnavn/menyer gjør ikke dette.
+* Sikt setter statiske pan-/tilt-senterverdier og stopper aktive
+  bevegelsesmønstre/custom-bevegelseseffekt på valgte armaturer.
+  Gamle rå overstyringer for pan/tilt fjernes. Lyseffekter, dimmer,
+  farge og andre rå kanaler beholdes. Inaktive armaturer får bare
+  pan/tilt aktivert: andre kanaler blir ikke slått på.
+* En vanlig sekvens stoppes ved manuell sikting som ved annen
+  manuell endring. Takeover og Flash kan fortsatt overstyre kanalene;
+  grunnoppsettet kan endres mens Takeover pågår og vises etterpå.
+* Lagre posisjonen ved å lagre en vanlig scene. Romstørrelse og
+  armaturkalibrering lagres i data.json, og følger prosjekteksport.
+* SLÅ AV ALT fungerer som før. Art-Net og uDMX bruker samme
+  ferdige DMX-rammer fra motoren.
+
+TEST / BEGRENSNINGER
+python tests/test_room_plan.py
+Testet med Qt offscreen og simulerte armaturer, ikke fysisk rigg.
+Forutsetter vanlige pan/tilt-akser med loddrett pan-akse og lineær
+DMX-til-vinkel. Ved skråmontering kreves videre geometrimodell.
+Dette er sikting på statiske mål, ikke automatisk personsporing.
+Ingen nye biblioteker kreves.

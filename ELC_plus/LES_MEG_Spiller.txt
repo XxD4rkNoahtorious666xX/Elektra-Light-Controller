@@ -1,0 +1,28 @@
+ELC+ – Ny spiller (PySide6)
+
+Pakk ut ZIP-filen i prosjektmappen ELC_plus, etter UI-oppdateringen
+ELC_PySide6_UI.zip. Erstatt ui/main_window.py og legg ui/player.py
+i samme ui-mappe. Testfilen er valgfri. Ingen nye avhengigheter, ingen
+endring av theme.py, prosjektdata, lysmotor eller DMX-oppsett.
+
+Ny spiller på Lysstyring, Scener og Sekvenser:
+- Stort modusikon: manuelt oppsett, scene, makro, Flash, sekvens,
+  Takeover eller blackout.
+- Sirkulær fremdriftsmåler viser hvor langt gjeldende trinn har kommet;
+  tallet inni viser trinnnummer / totalt antall trinn.
+- Tidslinjen viser hele sekvensen. Hver del har bredde proporsjonal
+  med trinnets varighet. Ved veldig korte trinn eller smalt vindu
+  brukes sammenhengende fremdriftslinje.
+- Visning av neste scene/makro, neste runde, eller at sekvensen avsluttes.
+- Timer, stoppknapp, modellvarsel, Flash- og takeoverstatus beholdes.
+- Spilleren har fast høyde (målt ut fra systemets skrifter) og
+  knappene beholder plasseringen under avspilling.
+- Alle farger hentes fra eksisterende theme.py. Ikonene tegnes i Qt.
+
+Tester:
+python tests/test_player_visual.py
+python tests/test_player_geometry.py
+python tests/test_modern_ui.py
+python tests/test_theme_window.py
+
+Testet i lokal simuleringsmodus, uten fysisk DMX/WLED-utstyr.

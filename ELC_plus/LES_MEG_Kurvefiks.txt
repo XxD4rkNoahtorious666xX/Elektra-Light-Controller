@@ -1,0 +1,1 @@
+Pakk ut i ELC_plus etter Flip_Tilt-oppdateringen. Erstatter ui/live_preview.py. Fjerner feil fyllfarge fra kurvene. Ingen endring i DMX eller dimmerstyring. Test: python tests/test_preview_paint.py

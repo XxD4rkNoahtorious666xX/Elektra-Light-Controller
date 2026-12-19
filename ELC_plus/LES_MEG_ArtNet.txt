@@ -1,0 +1,43 @@
+ELC+ | Art-Net-utgang
+====================
+Oppdatering til PySide6-versjonen (inkludert Tilkoblinger og fri plassering).
+
+1. Lukk ELC+. Ta sikkerhetskopi av prosjektmappen.
+2. Pakk ut denne ZIP-filen i den eksisterende ELC+-prosjektmappen.
+   Erstatt de eksisterende Python-filene i samme mappe/undermappe.
+   data.json, tema, ikoner, øvrige innstillinger og prosjektfiler er ikke med.
+3. Start main.py. Aktiver Dev-mode > Innstillinger > Art-Net.
+4. Aktiver Art-Net, IP 127.0.0.1, startadresse 0, antall universer 1.
+   Lagre. Under Tilkoblinger vises senderstatus.
+5. Start Movinghead_ArtNet_Demo (egen zip), bruk lokal IP 127.0.0.1,
+   Port-Address 0, kanalene fra armaturets DMX-adresser, og Start Art-Net-mottak.
+
+Eksempel, armatur på DMX-adresse 20 med Pan, Pan Fine, Tilt, Tilt Fine
+som første fire kanaler: 20, 21, 22, 23. Fine = 0 hvis 8-bit.
+ELC univers 2 krever minst 2 universer aktivert, og Port-Address 1
+når startadresse er 0. Univers 3 blir 2, osv.
+
+Art-Net sender de ferdige DMX-rammene (inkludert effekter, takeover,
+sekvenser og makroer) uavhengig av den fysiske USB-adapteren.
+uDMX fortsetter å fungere på univers 1. WLED berøres ikke.
+Valgt antall universer sendes, inkludert nullverdier på ubrukte kanaler.
+Art-Net er avslått som standard. Innstillingen lagres separat i
+artnet_config.json i ELC sin datamappe, og lastes ved neste oppstart.
+Ingen ekstra Python-pakker.
+
+Protokoll: direkte unicast ArtDmx, UDP 6454 (versjon 14), endringer
+sendes med inntil 40 Hz og uendrede rammer på nytt omtrent hvert sekund.
+Dette er ikke en full Art-Net-node med ArtPoll, discovery, RDM eller
+synkronisering. Bruk mottakere som kan ta imot direkte ArtDmx.
+Tilkoblingsstatus viser lokale sendeforsøk, ikke bekreftelse fra mottaker.
+
+På en annen PC: bruk mottakerens lokale IPv4-adresse i ELC, og samme
+adresse som lytteadresse i demoen. Brannmur må eventuelt tillate UDP 6454
+på privat nettverk. Ikke eksponer Art-Net mot internett. Sjekk IP og
+univers før nettverksutgang aktiveres, siden mottakeren kan styre ekte lys.
+ELC i simuleringsmodus tillater bare loopback-destinasjon.
+Deaktivering/bytte av mottaker stopper overføringen uten blackout; en
+fysisk mottaker kan holde siste verdi. SLÅ AV ALT sender nullstilling;
+ved normal avslutning prøver ELC også å sende nullrammer (UDP uten garanti).
+
+Test: python tests/test_artnet.py (benytter lokal UDP-port 6454).

@@ -1,0 +1,27 @@
+ELC+ – Nytt grensesnitt (PySide6)
+
+INSTALLASJON
+Pakk ut i ELC_plus-prosjektmappen og erstatt filene under ui/.
+Pakken bygger på Art-Net og Armaturplan v2. Behold resten av prosjektet.
+Ingen endringer i theme.py, data.json, fixtures.json eller konfigurasjon.
+Behold ditt eget fargetema og ELC+.ico. Ingen nye avhengigheter.
+
+NYTT
+- Sidemeny med ikoner, kategorier og tydelig markert aktiv side.
+  Dev-mode viser oppsett og system; vanlige brukere ser betjeningssider.
+- Fast statuslinje langs hele vinduskanten: uDMX, Art-Net, WLED,
+  API, Web, lysmotorens oppdateringsfrekvens og brukermodus.
+  Hold musepekeren over indikatorene for detaljer. Grønt betyr at den
+  aktuelle statusen er bekreftet av tilgjengelig diagnostikk. Art-Net
+  viser sending, ikke bekreftet mottak. Hz gjelder beregning i lysmotoren,
+  ikke den fysiske USB-overføringen.
+- Scene-, sekvens- og makrokort med ikoner, status og fargede rammer.
+  Egendefinerte knappfarger brukes på rammen i stedet for hele knappen.
+  Flash viser hurtigtast/prioritet. Aktiv avspilling og Takeover markeres.
+  Hold musepekeren over lange navn for å se hele navnet.
+- Den faste scenespilleren, mapper, sortering, brukerrettigheter,
+  Flash, API, Web og Takeover beholder eksisterende funksjonalitet.
+
+TEST
+python tests/test_modern_ui.py
+Testet i Qt offscreen og simuleringsmodus. Ingen fysisk DMX-/WLED-rigg.

@@ -1,0 +1,40 @@
+ELC+ – Live UI, tidslinje, sidepanel og animasjoner
+
+INSTALLASJON
+Pakk ut ZIP-filen i ELC_plus (prosjektmappen som inneholder main.py).
+Velg å erstatte eksisterende filer. Dette er en oppdateringspakke til
+PySide6-versjonen med Art-Net, Armaturplan v2 og siste UI-forbedringer.
+Den inkluderer også siste spiller. Ikke erstatt hele prosjektmappen.
+Ingen endring i theme.py, prosjektdata, lysmotor, DMX eller API.
+Ingen nye biblioteker.
+
+NYTT
+1. Armaturkortene viser et tegnet live-bilde av DMX-utgangen, inkludert
+   pan/tilt (og fine), dimmer og RGB der modellen har slike kanaler.
+   Flash og Takeover reflekteres i DMX-forhåndsvisningen.
+   Dette er ikke målinger av fysisk armatur eller en eksakt 3D-simulator.
+   Fargehjul og andre optiske egenskaper simuleres ikke nøyaktig.
+   WLED-kort viser ønsket segmentfarge/lysstyrke og tilkoblingsstatus,
+   ikke animasjonen som faktisk genereres inne i ESP-en.
+2. Rediger sekvens: dra midt på et trinn for å sortere, og dra håndtaket
+   ved høyre kant for å justere varighet. Bruk tallfeltene ved behov
+   for presisjon. Korte blokker har en minste visuell bredde.
+   Endringene lagres først når du trykker Lagre knapp (som tidligere).
+3. Klikk på armaturens navn eller grafiske forhåndsvisning for å åpne
+   armaturinnstillinger på høyre side. Opprinnelige kort og kontroller
+   er beholdt. Skjulte kanaler er fortsatt skjult. Lukk med kryss.
+4. Aktive bevegelses- og lyseffekter får egne live-kurver i armaturkortet.
+   Kurvene viser en kort historikk fra den beregnede DMX-utgangen.
+   Visning oppdateres uavhengig av DMX-motorens oppdateringsfrekvens.
+5. Korte animasjoner ved åpning av sidepanel, aktivitet/hover på
+   scene- og sekvensknapper og utvidelse av seksjoner i automatisk layout.
+   Vil du slå av animasjonene, legg inn UI_ANIMATIONS = False i theme.py.
+   Fri plassering, bruker-/dev-mode og fast spillerhøyde er beholdt.
+
+TEST
+python tests/test_ui_live_controls.py
+Testet i simulert Qt-miljø, inkludert fri plassering, dra/slipp,
+redigering av sekvenser, armaturplan, spiller, Flash/Takeover og
+vindu ned til 850 x 600. Ingen fysisk DMX/WLED-enhet ble testet.
+Full smoke-test stoppet på manglende eksisterende qrcode-avhengighet
+i testmiljøet.

@@ -1,0 +1,34 @@
+ELC+ – Spillerflip og Pan/Tilt-kurver
+
+Installer etter forrige Live UI-pakke. Pakk ut denne ZIP-filen i
+prosjektmappen ELC_plus (der main.py ligger), og erstatt filene.
+Ingen prosjektdata, theme.py, motor, API eller avhengigheter endres.
+
+SPILLER
+- Ved bytte av scene, sekvens, sekvenstrinn, makro eller annen
+  meningsfull status løftes kortet og flippes i perspektiv.
+- Gammelt kort på forsiden, oppdatert kort på baksiden.
+- Varighet: 420 ms. Liten fast ekstra luft rundt spilleren til
+  løft og skygge; ingen endring av layout under animasjonen.
+- Timer, fremdrift og løpende DMX-verdier utløser ikke flip.
+- Veldig raske statusbytter under første halvdel oppdaterer
+  baksiden direkte, uten å legge animasjoner i kø.
+- UI_ANIMATIONS = False i theme.py deaktiverer også denne flippen.
+
+ARMATURKORT
+- Pan og Tilt har hver sin graf (Blå/aksent og gul/varsel).
+- Leser de ferdige DMX-verdiene, inkludert Fine-kanaler.
+- Fungerer med statisk posisjon, forhåndsdefinerte mønstre,
+  egendefinerte effekter, Flash og Takeover.
+- En akse uten bevegelse vises som en vannrett linje.
+- Armaturer uten Pan eller Tilt får ikke en fiktiv akse.
+- Grafene viser kort historikk av beregnet output, ikke sensorverdier.
+
+TEST
+python tests/test_player_flip_tilt.py
+python tests/test_ui_live_controls.py
+Testet i simuleringsmodus, også med 150 % skalering, med
+sekvenstrinn, rask statusendring, faktisk DMX-beregning og
+uendret plassering av knapper. Eksisterende smoke-test (inkl.
+TCP, web, Flash, QR), fri plassering, armaturplan og spiller
+bestod. Ikke testet på fysisk utstyr eller Windows.

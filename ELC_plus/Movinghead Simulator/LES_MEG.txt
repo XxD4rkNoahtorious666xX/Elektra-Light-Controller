@@ -1,0 +1,29 @@
+Movinghead · Art-Net-demo
+========================
+Pakk ut i en separat mappe.
+Start med: python movinghead_artnet_demo.py
+Krever PySide6-Essentials (samme som ELC+). Om nødvendig:
+    python -m pip install "PySide6-Essentials>=6.8,<7"
+
+1. Start ELC+ og aktiver Art-Net-utgang i Innstillinger:
+   IP 127.0.0.1, startadresse 0 og antall universer 1.
+2. I demoen: lokal IPv4-adresse 127.0.0.1, Port-Address 0.
+3. Velg de ABSOLUTTE DMX-adressene som svarer til Pan, Pan fine,
+   Tilt og Tilt fine. For en 8-bits akse: velg 0 som Fine.
+4. Trykk Start Art-Net-mottak. Når mottaket er aktivt, kan
+   kanaltilordning og kalibrering justeres, men manuelle DMX-slidere
+   er låst. Stopp mottaket for å gå tilbake til manuell styring.
+5. Prøv å endre lysstyring i ELC, eller kjør en scene, effekt eller
+   sekvens. Modellen følger den beregnede pan/tilt-posisjonen.
+
+Standard Port-Address er 0 for ELC univers 1, 1 for univers 2 osv.;
+husk å aktivere riktig antall universer i ELC.
+Mottak fra en annen PC: lytt på simulator-PC-ens lokale IPv4-adresse
+eller 0.0.0.0 (alle grensesnitt). Sett ELC-utgangens mottakeradresse
+til simulator-PC-ens lokale IP. Bruk kun et betrodd lokalnett.
+
+Demoen sender ikke lyskommandoer, og trenger verken adapter eller
+prosjektfiler. Den estimerer posisjon ut fra DMX, vinkelområde, reversering
+og nullpunkt; den leser ikke motorens faktiske fysiske posisjon.
+Ved signaltap beholder modellen siste posisjon. En enkelt avsender
+følges om gangen. Direkte ArtDmx-mottak, uten ArtPoll/discovery.

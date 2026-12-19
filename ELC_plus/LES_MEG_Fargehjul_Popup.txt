@@ -1,0 +1,45 @@
+ELC+ – Fargehjul og kompakte armaturkort
+
+INSTALLASJON
+Pakk ut ZIP-filen i ELC_plus (mappen med main.py), etter Live UI og
+Flip_Tilt-oppdateringene. Kurvefiksen er inkludert. Erstatt filene
+i ui-mappen. Ingen nye biblioteker eller endringer i lysmotoren.
+
+LYSSTYRING
+Kortene viser bare live-forhåndsvisning, armatur-/modellnavn og status.
+Klikk på navn eller forhåndsvisning for å åpne armaturinnstillinger
+i det eksisterende høyre sidepanelet. Dette gjelder DMX og WLED.
+Alle effektvalg, knapper, slidere, segmentvalg og andre kontroller
+er nå i panelet. Skjulte kontroller er fortsatt skjult; menygrupper
+beholdes. Flytting/sortering av kort i Dev-mode fungerer som før.
+En armatur med eksplisitt skjult forhåndsvisning kan fortsatt åpnes
+ved å klikke på navnet.
+
+FARGEHJUL
+Lysstrålen får farge fra rolle Fargehjul og faktisk utgående DMX.
+Gjenkjente fargenavn i kanalvalg, nedtrekksmenyer og verdiknapper
+brukes automatisk. Kanalvalg med intervaller brukes for hele
+intervallet. Knappens verdi brukes bare som eksakt treff.
+Et eksplisitt fargekart har forrang fremfor gjenkjente navn.
+Ukjente verdier (f.eks. kontinuerlig rotasjon) får ingen antatt
+farge. RGB er fortsatt støttet; gjenkjent fargehjul har forrang.
+Dimmerverdien styrer lysstrålens intensitet. Når dimmer mangler,
+vises en illustrativ lysstråle for kjent fargehjul; ingen kjent
+fysisk lysstyrke påstås.
+
+Eget kart: Dev-mode > Armaturmodeller > Rediger modellen.
+Finn kanalen med funksjonen Fargehjul. Under Fargekart for
+animasjon, trykk + Legg til fargeområde. Oppgi fra-/til-verdi
+(inklusive), velg fargen og lagre modellen. Intervallene må
+tilsvare DMX-tabellen for din armatur; de kan ikke overlappe.
+Fargekartet endrer bare visualisering og er ikke et DMX-oppslag
+som skriver til armaturen. Optiske effekter som shutter, strobe,
+delt fargehjul og kontinuerlig hjulrotasjon simuleres ikke.
+
+TEST
+python tests/test_wheel_popup.py
+python tests/test_preview_paint.py
+python tests/test_free_layout.py
+Testet i simulering, med modellredigering, normal/takeover-DMX,
+fargekart, popupkontroll, fri plassering, spiller, øvrige UI og
+smoke-test (TCP, web, QR, modellmigrering). Ikke fysisk utstyr.

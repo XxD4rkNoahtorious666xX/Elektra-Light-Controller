@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+Output/
+*.spec
+data.json
+show_snapshot.json
+api_config.json
+web_config.json
+simulering/
+*.tmp
+*.elcproject
