@@ -3,7 +3,6 @@ __pycache__/
 *.py[cod]
 build/
 dist/
-Output/
 *.spec
 data.json
 show_snapshot.json
