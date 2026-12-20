@@ -7,6 +7,7 @@ import time
 import http.client
 import socket
 from urllib.parse import urlsplit
+from wled_preview import WLEDLiveStream
 
 
 def normalize_host(value):
@@ -87,6 +88,7 @@ class WLEDOutput(threading.Thread):
         self.host = normalize_host(host)
         self.expected_mac = normalize_mac(expected_mac) if expected_mac else None
         self.timeout = timeout
+        self._preview = WLEDLiveStream(self.host,self.expected_mac)
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._stop_event = threading.Event()
@@ -107,7 +109,18 @@ class WLEDOutput(threading.Thread):
         with self._lock:
             return copy.deepcopy(self._status)
 
+    def preview_frame(self):
+        # Normal control identity must be verified too. Peek has its own
+        # identity check on its WebSocket, so a recycled IP cannot leak pixels.
+        with self._lock:
+            ready=self._status.get('online') and self._status.get('identity')=='verified'
+        if not ready:
+            self._preview.invalidate()
+            return None
+        return self._preview.latest()
+
     def stop(self):
+        self._preview.stop()
         self._stop_event.set()
         self._wake.set()
 
@@ -149,6 +162,7 @@ class WLEDOutput(threading.Thread):
                 # Never expose the wrong device's segment data as this fixture.
                 self._status.update(state=None,effects=[],palettes=[],segment_names={})
         if identity!="verified":
+            self._preview.invalidate()
             raise IdentityBlocked(message)
         return observed
 
@@ -203,6 +217,7 @@ class WLEDOutput(threading.Thread):
                 self._stop_event.wait(2.0)
             except Exception as exc:
                 verified=False
+                self._preview.invalidate()
                 with self._lock:
                     self._status.update(online=False,message="Frakoblet / feil",
                                         identity="offline" if self.expected_mac else "unverified",

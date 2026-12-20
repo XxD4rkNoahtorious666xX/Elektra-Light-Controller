@@ -1,0 +1,44 @@
+ELC+ PySide6 – Fargevelgere og menyer
+====================================
+
+Ta sikkerhetskopi av prosjektmappen. Avslutt ELC+, pakk ut denne ZIP-filen
+i den eksisterende prosjektmappen (der main.py ligger), og erstatt filene.
+Oppdateringen bygger videre på RGB Grupper-oppdateringen og krever ikke
+nye Python-biblioteker. Data, tema, tilkoblingsoppsett og ikoner følger
+ikke med. Kildekodeendringene finnes også som patch.
+
+RGB-fargevelgere:
+- Aktiver dev-mode > Armaturmodeller > Rediger armaturmodell.
+- Opprett ønskede menyer under Menyer og grupper.
+- På den røde kanalen i hver RGB-gruppe finnes «RGB-fargevelger i».
+  Velg ønsket meny, Alltid synlig, Sammenleggbar eller Skjult.
+  RGB-oversikten viser gruppen og den valgte plasseringen.
+- På enkeltarmaturer kan modellens plassering overstyres under Synlighet.
+- Åpne armaturinnstillinger i Lysstyring; velgerne ligger i valgte menyer.
+
+Fargehjul:
+- På kanaler med funksjonen Fargehjul finnes «Fargehjulvelger i».
+- Velg plassering og konfigurer eventuelt Fargekart for fargevelger og
+  animasjon. Bruk DMX-tabellen til akkurat din armatur.
+- Kjente fargenavn i eksisterende kanalvalg/knapper brukes automatisk
+  hvis det ikke er et eksplisitt fargekart for DMX-verdien. Kartet har
+  prioritet. Ukjente og tvetydige områder vises ikke som farger.
+- I armaturinnstillinger åpner Fargehjul en palett med faktiske farger.
+  Ved klikk settes kanalens DMX-verdi normalt til midten av fargeområdet
+  innenfor kanalens Min/Maks. Velger du den nåværende fargen, beholdes
+  verdien dersom den allerede er innenfor området.
+- Ingen farger gjettes dersom fargekartet mangler. Legg da inn aktuelle
+  fargeområder i modellen. Rotasjon, splitte farger og andre funksjoner
+  kan fortsatt styres via de ordinære kanalkontrollene.
+- Fargehjulet endrer én DMX-kanal, ikke RGB-gruppene, dimmer eller
+  motorene. Velgerne viser det manuelle/underliggende oppsettet ved
+  Flash/Takeover; kortets live-visning følger den utgående DMX-verdien.
+
+Endring av bare fargevelgernes plassering og opprettelse av menyer
+endrer ikke sceneverdier eller det aktive lysoppsettet. Ved flytting
+av kanaler følger synlighetsinnstillinger de eksisterende kanalene.
+Eksisterende scene-, sekvens-, makro- og effektfunksjonalitet beholdes.
+
+Erstattede kildefiler: core.py, ui/control.py, ui/fixtures.py,
+ui/wheel_colors.py. Test: tests/test_color_picker_menus.py.
+Testet i simulert DMX med Qt, ikke på fysiske armaturer.

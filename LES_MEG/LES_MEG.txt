@@ -1,0 +1,18 @@
+ELC+ – færre tilkoblingsvarsler i spilleren
+
+Avslutt ELC+, pakk ut ZIP i prosjektmappen ved siden av main.py og start
+programmet igjen. Kun engine.py må byttes for vanlig bruk.
+Ingen endringer i WLED-styring, MAC-sjekk, UI-farger eller prosjektdata.
+
+Tilkoblingsfeil, venting på lystilstand og MAC-avvik vises ikke som
+gjentatte Enhetsvarsel i spilleren ved scene, makro, flash, sekvens
+eller gjenoppretting av oppsett. Status på armaturkort og tilkoblingsside
+beholdes. Manglende/slettede armaturer, modell- og segmentendringer,
+og varsler om ulagrende data beholdes fordi de er noe annet enn
+tilkoblingsstatus. Ekstern API-diagnostikk for flash er uendret.
+Hvis ingen Flash-mål er tilgjengelige, står dette fortsatt i spilleren.
+
+Har du endret engine.py selv, kan du heller gjennomgå
+quiet_wled.patch og kjøre git apply --check quiet_wled.patch
+før git apply quiet_wled.patch. Testfilen er oppdatert til den nye
+visningsregelen; testene bruker simulert WLED/DMX.

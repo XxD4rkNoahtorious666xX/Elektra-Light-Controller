@@ -1,0 +1,18 @@
+ELC+ PySide6 – Fargehjul direkte i Armaturinnstillinger
+
+Denne oppdateringen bygger på den forrige fargevelgeroppdateringen.
+Avslutt ELC+, ta sikkerhetskopi av prosjektet, og pakk ZIP-filen ut
+i prosjektmappen. Erstatt ui/control.py. Du trenger ikke nye biblioteker
+eller endringer i data.json, theme.py, armaturmodeller eller scener.
+
+Fargehjulets palett ligger nå direkte under den valgte menyen i
+Armaturinnstillinger, med to fargevalg per rad. Klikk på en farge for
+å sette DMX-verdien med en gang. Haken viser fargen til den manuelle
+kanalverdien, og overskriften viser den aktuelle DMX-verdien.
+Fargehjulet følger scene- og manuelle verdiendringer; ved Flash/Takeover
+viser panelet det underliggende oppsettet slik det gjorde tidligere.
+Paletten bruker de samme gyldige DMX-områdene fra fargekartet, og
+plassering i egendefinerte menyer og synlighetsvalg beholdes.
+
+Dette gjelder fargehjulets palett. De vanlige RGB-fargevelgerne er ikke
+endret. Testet med Qt og simulert DMX, ikke fysiske armaturer.

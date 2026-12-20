@@ -1,32 +1,36 @@
+#define MyAppName "Elektra Light Controller Qt"
+#define MyAppVersion "0.1.0"
+#define MyAppExeName "Elektra Light Controller Qt.exe"
+#define MyAppModelId "Elektra.LightController.Qt"
 [Setup]
-AppId=Elektra.MovingHeadControl
-AppName=Elektra Light Controler
-AppVersion=0.8.1
+AppId=Elektra.LightController.Qt
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
 AppPublisher=Elektra
-DefaultDirName={localappdata}\Programs\Elektra\Light Controller
+DefaultDirName={localappdata}\Programs\Elektra\Light Controller Qt
 DefaultGroupName=Elektra
 PrivilegesRequired=lowest
 OutputDir=Output
-OutputBaseFilename=Elektra_Light_Controller_Setup
-SetupIconFile=ELC+.ico
-UninstallDisplayIcon={app}\_internal\ELC+.ico
+OutputBaseFilename=Elektra_Light_Controller_Qt_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+UninstallDisplayIcon={app}\ELC+.ico
+SetupIconFile=ELC+.ico
 
 [Languages]
 Name: "norwegian"; MessagesFile: "compiler:Languages\Norwegian.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Opprett snarvei på skrivebordet"; Flags: unchecked
+Name: desktopicon; Description: "Opprett snarvei på skrivebordet"; Flags: unchecked
 
 [Files]
-Source: "dist\Elektra Light Controller\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\Elektra Light Controller Qt\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "ELC+.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Elektra Light Controller"; Filename: "{app}\Elektra Light Controller.exe"; IconFilename: "{app}\_internal\ELC+.ico"
-Name: "{autodesktop}\Elektra Light Controller"; Filename: "{app}\Elektra Light Controller.exe"; IconFilename: "{app}\_internal\ELC+.ico"; Tasks: desktopicon
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\ELC+.ico"; IconIndex: 0; AppUserModelID: "{#MyAppModelId}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\ELC+.ico"; IconIndex: 0; AppUserModelID: "{#MyAppModelId}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Elektra Light Controller.exe"; Description: "Start Elektra Light Controller"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Start ELC+ Qt"; Flags: nowait postinstall skipifsilent

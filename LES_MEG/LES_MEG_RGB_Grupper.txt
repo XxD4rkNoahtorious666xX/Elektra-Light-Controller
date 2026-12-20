@@ -1,0 +1,43 @@
+ELC+ / PySide6 – RGB-grupper
+===========================
+
+Installasjon:
+1. Avslutt ELC+ og ta sikkerhetskopi av prosjektmappen.
+2. Pakk ut ZIP-filen i den eksisterende ELC+ prosjektmappen (der main.py ligger).
+   Behold mappestrukturen, og erstatt de eksisterende kildekodefilene.
+3. Start ELC+ på vanlig måte.
+
+Oppdateringen bygger videre på de siste ELC+ PySide6-oppdateringene,
+inkludert WLED Live Glød. Den inneholder ikke data.json, theme.py eller
+tilkoblingsoppsett. Det kreves ingen nye Python-biblioteker.
+
+Bruk:
+* I dev-mode, åpne Armaturmodeller > Rediger armaturmodell.
+* Rød, Grønn, Blå, Hvit og Dimmer har nå feltet RGB-gruppe.
+* La gruppenavnet være tomt for automatisk gruppering av fargekanalene:
+  første R + første G + første B (+ første W), andre R + andre G + andre B
+  (+ andre W), osv. Det er de gjenværende kanalene uten gruppenavn som pares.
+* For uvanlig kanalrekkefølge eller ønsket navn: gi kanalene i samme
+  gruppe identisk navn, f.eks. Senter eller Ytre. Oversikten viser hvilke
+  relative DMX-kanaler gruppene består av. Kontroller mot DMX-tabellen.
+* En Dimmer uten gruppenavn er felles (første ved flere). Med gruppenavn
+  blir den brukt som separat dimmer for den gruppen i live-visningen.
+  Valgfri Hvit-kanal kan knyttes til en gruppe på samme måte.
+* Åpne armaturinnstillinger fra Lysstyring. Hver gruppe med komplett RGB
+  har en egen fargevelger. Den endrer bare de tre RGB-verdiene innenfor
+  modellens min-/maksverdier; dimmer og Hvit styres separat.
+  Gruppene kan ha ulike farger samtidig. Individuelle kanalkontroller
+  og eksisterende synlighets-/menyvalg er fortsatt tilgjengelige.
+* Flere grupper vises som separate fargefelt og som flerfarget kortglød.
+  Hold pekeren over visualiseringen for gruppenavn og fargeverdier.
+  Visningen beregnes fra faktisk utgående DMX, inkludert effekter, scener,
+  Flash og Takeover. Den måler ikke armaturens fysiske lys; shutter,
+  strobe og optikk simuleres ikke.
+* Bare gruppenavn/gruppering endrer ikke DMX-adresser, kanalrekkefølge,
+  lagrede sceneverdier, makroer eller custom-effekter. De trenger ikke
+  lagres på nytt.
+
+Filer som erstattes: core.py, ui/control.py, ui/fixtures.py, ui/live_preview.py.
+Testen ligger i tests/test_rgb_groups.py. Testet med simulert DMX og Qt,
+ikke på fysiske armaturer. endringer_rgb_grupper.patch viser kodeendringene
+for manuell fletting dersom du har egne kildekodetilpasninger.
