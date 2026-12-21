@@ -1,0 +1,27 @@
+ELC+ – START ALLTID I AV-POSISJON
+================================
+
+Oppdatering til ELC+ PySide6. Avslutt programmet og ta sikkerhetskopi
+før du pakker ut i ELC+-prosjektmappen. Erstatt engine.py og
+ui/main_window.py. Behold undermappene.
+
+- Ved oppstart initialiseres alle DMX-armaturer med samme Av-verdi
+  som SLÅ AV ALT og armaturets Nullstill-funksjon.
+- Pan/Tilt og fine-kanaler følger de konfigurerte verdiene og eventuell
+  invertering. Av-verdier for strobe, fargehjul osv. beholdes.
+- Alle åtte universer klargjøres før utgangene starter. Første
+  uDMX- og Art-Net-buffer inneholder allerede de riktige Av-verdiene.
+- WLED får av som ønsket oppstartstilstand, beholder farger,
+  segmenter og lysstyrke ved tilkobling. Fysisk utgang krever riktig
+  MAC og at enheten er tilgjengelig.
+- Oppstart endrer ikke prosjekter, scener eller modeller.
+- Vanlig SLÅ AV ALT bruker fortsatt de samme Av-verdiene;
+  prosjektskifte kan fortsatt bruke eksplisitt DMX-null.
+- De forrige strobe- og kanalstyringsoppdateringene berøres ikke.
+
+TEST
+  python tests/test_startup_off.py
+7 headless tester bestått: oppstart, motor/fine/invertering, universer,
+første buffer, WLED (også forsinket tilkobling), likhet med SLÅ AV ALT,
+og prosjektskifte. Strobe/RGBW-regresjonstestene består også.
+Ikke testet med fysisk utstyr eller Windows/PySide6-grensesnitt.

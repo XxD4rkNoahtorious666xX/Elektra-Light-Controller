@@ -1,0 +1,50 @@
+ELC+ – RGBW-GRUPPER OG RASKERE STROBE
+====================================
+
+Dette er en liten rettelsesoppdatering til den forrige Strobe-oppdateringen
+(ELC+ PySide6). Den bygger på de fem opplastede filene med støtte for
+separate RGBW-lysgrupper. De gamle filene fra forrige Strobe-pakke som
+overskrev denne støtten, er korrigert.
+
+INSTALLASJON
+1. Avslutt ELC+ og ta sikkerhetskopi av prosjektmappen og datafilen.
+2. Pakk ut zip-filen i roten av ELC+-prosjektet; behold ui/ og tests/.
+   Erstatt bare filene i denne pakken. Ikke slett data, scener eller modeller.
+3. Start ELC+ (eller bygg programmet på nytt hvis du bruker .exe).
+4. Hvis lysgruppene ble fjernet eller endret fra en lagret modell etter
+   forrige oppdatering, importer den originale .elcmodel-filen på nytt.
+   Armaturenes RGBW-kanaler og eventuelle Dimmer-grupper må fortsatt
+   være satt opp i armaturmodellen i ELC+.
+
+LYSGRUPPER
+- Optiske deler knyttet til hver lysgruppe beholder sin egen RGBW-farge
+  og dimmer, både under normal visning og ved Strobe.
+- Strobe-koblingen virker på modellens relative DMX-dimmerkanal.
+  En gruppe med en annen dimmer blinker ikke. Grupper som deler samme
+  dimmer, blinker samtidig. Gruppe uten tilordnet dimmer påvirkes ikke.
+- Eksempel: UFO-modellen bruker samme DMX-dimmer (kanal 7) for midtlys
+  og sidelys, men kanal 9–12 og 13–16 til de to RGBW-fargene.
+- Import, eksport og omorganisering av kanaler bevarer gruppe-mappingen.
+
+STROBE
+- For hver Strobe-kanal kan frekvensen konfigureres i modellens innstillinger
+  (0,1–100 Hz, etter armaturens DMX-tabell). DMX endres ikke av visningen.
+- Høyreklikk på selve forhåndsvisningen i et armaturkort med aktiv
+  strobe-kobling, velg «Rask strobevisning (opptil 15 Hz)» og bekreft.
+  Den modusen oppdaterer kortet med en 16 ms timer (~60 bilder/s).
+- Standardvisning er fortsatt redusert til omtrent 2 Hz. Hurtig modus
+  er midlertidig og per kort; den tilbakestilles når kortet skjules.
+  Stjerne ved Hz betyr at visningsfrekvensen er begrenset.
+- Hurtig blinking kan være ubehagelig eller utløse lysfølsomme anfall.
+  Ikke aktiver den hvis dette kan være et problem.
+- Faktisk bildefrekvens avhenger av belastning og skjerm; ikke en
+  måling av det virkelige strobelyset.
+
+TESTER
+  python tests/test_rgbw_strobe.py
+  python tests/test_strobe_preview.py
+  python tests/test_strobe_ui.py   (krever PySide6)
+De to første testfilene: 14 tester bestått. Kontrollerte i tillegg
+import og separat fargestyring av den faktiske UFO_RGBW_Kompakt-modellen,
+samt Strobe_ved_bar_uten_boyle-modellen. Qt/Windows-visningen kunne ikke
+kjøres i dette miljøet fordi PySide6 ikke er installert.

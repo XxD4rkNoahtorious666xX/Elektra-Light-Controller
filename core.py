@@ -1,5 +1,6 @@
 """ELC model validation, DMX and WLED state transformations and effect math. No GUI dependency."""
 import theme
+from strobe_preview import validate_strobe_model
 import json, math, time, random, copy, uuid
 from pathlib import Path
 import os, sys, queue, re, socket, ipaddress
@@ -207,6 +208,7 @@ def validate(models,fixtures):
     for model in models.values():
         for channel in model: model_reset_value(channel)
         rgb_groups(model,strict=True)
+        validate_strobe_model(model)
     used=set()
     for f in fixtures:
         n=len(models[f['model']]); a=f['address']; u=f['universe']

@@ -6,6 +6,9 @@ from ui.widgets import messagebox, colorchooser, filedialog
 from ui.wheel_colors import valid_map
 from ui.fixture_overview import DMXOverview, WLEDOverview, host_overview, draft_dmx, references
 from ui.model_overview import ModelOverview, model_draft, model_usage, placement_preview
+from model_exchange import import_model, validate_for_channels, channel_mapping, remap_profile
+from ui.strobe_editor import StrobeMappingEditor
+from strobe_preview import validate_strobe_model
 
 
 class FixturePages:
@@ -37,7 +40,14 @@ class FixturePages:
             title.setToolTip(name)
             q.Label(card,text=f'{len(channels)} DMX-kanaler',font=('Arial',15,'bold'),anchor='w').pack(fill='x',padx=12,pady=(2,3))
             q.Label(card,text=f'{used} armaturer  ·  {menus} egne menyer',text_color=theme.MUTED,anchor='w').pack(fill='x',padx=12,pady=(0,4))
-            q.Button(card,text='Rediger modell',command=lambda n=name:self.model_editor(n),height=36).pack(fill='x',padx=10,pady=(8,10))
+            visual=self.data.get('model_visuals',{}).get(name)
+            if visual is not None:
+                q.Label(card,text='3D: '+str(visual.get('name','Modell')),text_color=theme.SUCCESS_TEXT,anchor='w',wraplength=235).pack(fill='x',padx=12,pady=(2,2))
+            q.Button(card,text='Rediger modell',command=lambda n=name:self.model_editor(n),height=36).pack(fill='x',padx=10,pady=(8,4))
+            q.Button(card,text='Bytt 3D-modell …' if visual else 'Importer 3D-modell …',command=lambda n=name:self.import_model_visual(n),height=34).pack(fill='x',padx=10,pady=(0,4))
+            if visual is not None:
+                q.Button(card,text='Fjern 3D-modell',command=lambda n=name:self.remove_model_visual(n),height=30).pack(fill='x',padx=10,pady=(0,4))
+
             searchable=' '.join([name]+[channel_name(c) for c in channels]+[c['role'] for c in channels]).casefold()
             cards.append((card,searchable))
 
@@ -65,6 +75,33 @@ class FixturePages:
             q.Button(p,text='Gjenopprett låste modellkoblinger',command=self.repair_model_select,
                      fg_color=theme.WARNING,height=36).pack(anchor='w',padx=10,pady=(10,6))
 
+
+    def import_model_visual(self,name):
+        if not self.require_dev():return
+        filename=filedialog.askopenfilename(parent=self,title='Importer 3D-modell fra Movinghead Simulator',filetypes=[('Elektra 3D-modell','*.elcmodel')])
+        if not filename:return
+        try:
+            channels=self.data['models'][name]
+            profile=validate_for_channels(import_model(filename),len(channels))
+            rows=[f'{label}: {ch} → {channel_name(channels[ch-1])}' for label,ch in channel_mapping(profile)]
+            mapping='\n'.join(rows[:20])
+            if len(rows)>20:mapping+=f'\n… og {len(rows)-20} til'
+            prompt=f'Knytt «{profile["name"]}» til «{name}»?'
+            prompt+='\n\nSimulatorens relative DMX-kanaler må stemme med armaturmodellen. Kontroller koblingene:'
+            prompt+='\n'+(mapping or 'Ingen DMX-koblinger; modellen vises statisk.')
+            prompt+='\n\nDette endrer kun visualiseringen, ikke DMX-oppsett eller scener.'
+            if not messagebox.askyesno('Importer 3D-modell',prompt,parent=self):return
+            d=copy.deepcopy(self.data);d.setdefault('model_visuals',{})[name]=profile
+            self.save(d,reset=False);self.models()
+        except Exception as exc:self.error(exc)
+
+    def remove_model_visual(self,name):
+        if not self.require_dev():return
+        if not messagebox.askyesno('Fjern 3D-modell','Gjenopprett standardvisualiseringen? DMX-oppsettet endres ikke.',parent=self):return
+        try:
+            d=copy.deepcopy(self.data);d.setdefault('model_visuals',{}).pop(name,None)
+            self.save(d,reset=False);self.models()
+        except Exception as exc:self.error(exc)
 
     def backup_before_model_change(self,snapshot):
         directory=ROOT/'model_backups'
@@ -164,6 +201,9 @@ class FixturePages:
         usage=model_usage(self.data,old); placement_cache=[None,()]; ready=False
         def refresh_overview(*_):
             if not ready:return
+            dimmer_options=[(str(id(item[8])),item[11],f'{i+1}: {item[7].get().strip() or "Dimmer"}') for i,item in enumerate(rows) if item[1].get()=='Dimmer']
+            for item in rows:
+                if item[1].get()=='Strobe':item[15].sync(dimmer_options)
             count=len(rows)
             if placement_cache[0]!=count:
                 placement_cache[:]=[count,placement_preview(self.data,old,count)]
@@ -341,7 +381,14 @@ class FixturePages:
             except (TypeError,ValueError,KeyError,AttributeError): existing_wheel=[]
             for entry in existing_wheel:add_wheel(entry)
             self.btn(wheel_box,'+ Legg til fargeområde',add_wheel)
+            strobe_box=q.Frame(card,fg_color=theme.CANVAS,corner_radius=6)
+            strobe_editor=StrobeMappingEditor(strobe_box,c.get('strobe_preview'))
+            strobe_box.layout().addWidget(strobe_editor,0,0)
             def show_wheel(value):
+                if value=='Strobe':
+                    if not strobe_box.winfo_manager():strobe_box.pack(fill='x',padx=10,pady=(0,8),before=extra)
+                else:strobe_box.pack_forget()
+
                 if value=='Fargehjul':wheel_box.pack(fill='x',padx=10,pady=(0,10))
                 else:wheel_box.pack_forget()
             def show_rgb(value):
@@ -361,12 +408,13 @@ class FixturePages:
             q.Button(header,text='Slett kanal',width=90,height=32,fg_color=theme.DANGER,command=remove).pack(side='right',padx=(8,0))
             down=q.Button(header,text='↓',width=42,height=32,command=lambda:move_channel(item,1)); down.pack(side='right',padx=3)
             up=q.Button(header,text='↑',width=42,height=32,command=lambda:move_channel(item,-1)); up.pack(side='right',padx=3)
-            item=(r,role,es,lab,extra,widgets,cat,channel_label,card,up,down,original,wheel_rows,rgb_entry,picker_place); rows.append(item)
+            item=(r,role,es,lab,extra,widgets,cat,channel_label,card,up,down,original,wheel_rows,rgb_entry,picker_place,strobe_editor); rows.append(item)
             card.pack(fill='x',padx=4,pady=10)
             if len(rows)>1: rows[-2][10].configure(state='normal')
             up.configure(state='normal' if len(rows)>1 else 'disabled')
             down.configure(state='disabled')
             role.currentTextChanged.connect(show_rgb)
+            role.currentTextChanged.connect(show_wheel)
             rgb_entry.textChanged.connect(refresh_overview)
             picker_place.currentTextChanged.connect(refresh_overview)
             cat.currentTextChanged.connect(refresh_overview)
@@ -380,7 +428,8 @@ class FixturePages:
         ready=True;refresh_overview()
         def read_channels():
             channels=[]
-            for _,role,es,_,extra,widgets,cat,channel_label,_,_,_,_,wheel_rows,rgb_entry,picker_place in rows:
+            index_by_token={str(id(item[8])):i for i,item in enumerate(rows) if item[1].get()=='Dimmer'}
+            for _,role,es,_,extra,widgets,cat,channel_label,_,_,_,_,wheel_rows,rgb_entry,picker_place,strobe_editor in rows:
                 lo,hi,off=map(lambda e:int(e.get()),es[:3]); assert 0<=lo<=hi<=255 and 0<=off<=255,'Ugyldig kanalverdi'; choices=es[3].get(); parse_choices(choices); channel=dict(role=role.get(),min=lo,max=hi,off=off,choices=choices,controls=[])
                 channel['effect_category']=cat.get(); channel['name']=channel_label.get().strip()
                 if channel['role'] in RGB_GROUP_ROLES and rgb_entry.get().strip():
@@ -390,6 +439,9 @@ class FixturePages:
                     if placement not in locations():
                         placement='Sammenleggbar'
                     if placement!='Alltid synlig':channel['color_picker_visibility']=placement
+                if channel['role']=='Strobe':
+                    mapping=strobe_editor.mapping(index_by_token)
+                    if mapping is not None:channel['strobe_preview']=mapping
                 if channel['role']=='Fargehjul' and wheel_rows:
                     channel['wheel_colors']=valid_map([dict(lo=a.get(),hi=b.get(),color=c[0]) for a,b,c in wheel_rows])
                 for _,kind,fields,restore,visibility,ident,option_rows in widgets:
@@ -403,6 +455,7 @@ class FixturePages:
                 channels.append(channel)
             assert all(sum(c['role']==r for c in channels)<=1 for r in ('Pan','Tilt','Pan Fine','Tilt Fine')),'Maks én kanal per motorfunksjon'
             rgb_groups(channels,strict=True)
+            validate_strobe_model(channels)
             return channels
         # The editor normalises legacy control definitions. Compare against
         # its initial draft, not against the raw legacy JSON, to detect pure
@@ -421,7 +474,7 @@ class FixturePages:
                 # Keep the original legacy control definitions on saves that
                 # just alter Av-verdi, color mapping, picker placement or menu metadata.
                 def without_metadata(model):
-                    return [{k:v for k,v in c.items() if k not in ('wheel_colors','off','rgb_group','color_picker_visibility')} for c in model]
+                    return [{k:v for k,v in c.items() if k not in ('wheel_colors','off','rgb_group','color_picker_visibility','strobe_preview')} for c in model]
                 defaults_only=(old is not None and initial_channels is not None and not reordered
                     and n==old and without_metadata(initial_channels)==without_metadata(channels))
                 off_changed=False
@@ -433,6 +486,8 @@ class FixturePages:
                         if edited[j].get('wheel_colors')!=initial_channels[j].get('wheel_colors'):
                             if 'wheel_colors' in edited[j]: c['wheel_colors']=copy.deepcopy(edited[j]['wheel_colors'])
                             else: c.pop('wheel_colors',None)
+                        if 'strobe_preview' in edited[j]:c['strobe_preview']=copy.deepcopy(edited[j]['strobe_preview'])
+                        else:c.pop('strobe_preview',None)
                         if 'rgb_group' in edited[j]:c['rgb_group']=edited[j]['rgb_group']
                         else:c.pop('rgb_group',None)
                         if 'color_picker_visibility' in edited[j]:c['color_picker_visibility']=edited[j]['color_picker_visibility']
@@ -446,6 +501,7 @@ class FixturePages:
                             'Verdier for fjernede eller endrede kanalfunksjoner overføres ikke. Nye kanaler bruker modellens standard-/av-verdi '
                             '(motorer bruker senter). Custom-effekter beholder kompatible kurver; kurver som ikke kan overføres må gjennomgås. '
                             'Makroer og innebygde effekter kan miste de berørte verdiene. En sikkerhetskopi av originalene lagres.')
+                    if old in d.get('model_visuals',{}):prompt+=' Kontroller også den importerte 3D-modellens DMX-koblinger etter endringen.'
                     if not messagebox.askyesno('Endre DMX-kanaler',prompt+'\n\nKontroller at kanalene stemmer med armaturens DMX-tabell. Fortsette?',parent=self): return
                 if migrate:
                     if SHOW_SNAPSHOT.exists(): snapshot=json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8'))
@@ -453,6 +509,13 @@ class FixturePages:
                     remap_model_channels(d,old,n,old_model,channels,order,snapshot)
                     # Preserve the original project before committing migration.
                     self.backup_before_model_change(original_snapshot)
+                visuals=d.setdefault('model_visuals',{})
+                if old in visuals:
+                    visual=visuals.pop(old)
+                    try:
+                        visuals[n]=remap_profile(visual,order) if reordered else validate_for_channels(visual,len(channels))
+                    except (ValueError,TypeError,KeyError) as exc:
+                        if not messagebox.askyesno('3D-modellens DMX-kobling',str(exc)+'\n\nFjerne 3D-visualiseringen og lagre DMX-modellen likevel?',parent=self):return
                 d['models'].pop(old,None); d['models'][n]=channels; d.setdefault('model_groups',{}).pop(old,None); d['model_groups'][n]=groups
                 previous_groups={g['name']:g['id'] for g in self.data.get('model_groups',{}).get(old,[])}
                 new_names={g['id']:g['name'] for g in groups}
@@ -477,7 +540,7 @@ class FixturePages:
             def delete():
                 if not self.require_dev(): return
                 if any(f['model']==old for f in self.data['fixtures']):return self.error('Modellen er i bruk')
-                d=json.loads(json.dumps(self.data)); del d['models'][old]; self.save(d); self.models()
+                d=json.loads(json.dumps(self.data)); del d['models'][old]; d.setdefault('model_visuals',{}).pop(old,None); self.save(d); self.models()
             self.btn(p,'Slett modell',delete,fg_color=theme.DANGER)
 
 

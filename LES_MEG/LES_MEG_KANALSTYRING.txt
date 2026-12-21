@@ -1,0 +1,37 @@
+ELC+ – FORBEDRET KANALSTYRING
+============================
+
+Installer oppdateringen over siste ELC+ PySide6-versjon.
+Avslutt ELC+, ta sikkerhetskopi, pakk ut i ELC+-prosjektets rot
+og behold mappene ui/ og tests/. Tre programfiler inngår:
+  channel_control_state.py (ny)
+  ui/channel_control.py    (ny)
+  ui/monitor.py            (erstatter den gamle filen)
+
+FUNKSJONER
+- Kanaloversikt med DMX-adresse, armatur, lokal kanal, liveverdi
+  (måler + tall) og eventuell manuell verdi.
+- Alle DMX-armaturene er tilgjengelige; filtrer på univers,
+  armatur, navn/funksjon/DMX-adresse eller kun manuelle kanaler.
+- Velg en rad for å se utgående DMX i stort format. Dra faderen
+  for å opprette/endre en manuell overstyring direkte. Skriv en
+  nøyaktig verdi fra 0–255 og trykk Sett eller Enter for å bruke den.
+- Frigi kanal, armatur eller alle kanaler. Frigi alle gjelder alle
+  armaturene, også de som ikke vises gjennom filteret.
+- Liveverdier er faktisk utgående DMX, manuell verdi er bestilt
+  overstyring. De kan derfor være ulike under Flash eller Takeover.
+- Under sekvens-Takeover vises skrivebeskyttet monitor; nye
+  manuelle overstyringer og frigivelse blokkeres på denne siden
+  mens Takeover er aktiv. Dev-mode kreves som før.
+- Filtrering, radvalg og liveoppdatering skriver ikke DMX.
+- Skjulte og ubrukte kanaler finnes fortsatt i kanaloversikten.
+- Bruker eksisterende raw_channel/release_raw, ikke nye utgangstråder.
+  Strobe, modeller, lysgrupper og øvrige sider endres ikke.
+- Bruker en virtualisert Qt-tabell fremfor å opprette ett sett
+  kontroller per kanal, for bedre plassutnyttelse og mindre belastning.
+
+TESTER
+  python tests/test_channel_control.py
+  python tests/test_channel_control_ui.py  (PySide6 installert)
+5 headless tester består. Python-syntaks kontrollert.
+Qt-grensesnittet kunne ikke kjøres i dette miljøet (PySide6 mangler).

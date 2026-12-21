@@ -847,6 +847,39 @@ class EngineMixin:
         return True
 
 
+    def prepare_off_output(self,use_model_defaults=True):
+        """Build the same editable off-state for startup and ALT AV.
+
+        No UI callbacks, publication, or transport startup occur here.
+        """
+        previous=self.states; self.states={}
+        warnings=[]
+        if use_model_defaults:
+            for i,f in enumerate(self.data['fixtures']):
+                try:
+                    self.states[i]=self.fixture_off_state(self.data['models'][f['model']])
+                except (ValueError,KeyError,TypeError) as exc:
+                    # A malformed model must not keep other lights running.
+                    warnings.append(f"{f.get('name','Armatur')}: {exc}")
+        for device in self.data.get('wled_devices',[]):
+            key=wled_key(device); state=copy.deepcopy(previous.get(key,{})); state['on']=False
+            self.states[key]=state
+        self.frames={u:bytearray(512) for u in range(1,9)}
+        if use_model_defaults:
+            self.render_states(self.states,self.frames,0.,{})
+        return warnings
+
+
+    def initialize_startup_off(self):
+        """Initialize the first output frames before starting any DMX worker."""
+        warnings=self.prepare_off_output()
+        detail='Oppstart · DMX: modellens Av-verdier · WLED: av'
+        if warnings: detail+=' · '+self.scene_note_text(warnings)
+        self.player_source=('blackout','ALT AV',detail)
+        self.playback_text='Oppstart: alle armaturer satt til Av-verdi'+(
+            ' · '+self.scene_note_text(warnings) if warnings else '')
+
+
     def zero(self,use_model_defaults=True):
         """ALT AV stops all overlays and applies every fixture's off-state.
 
@@ -856,24 +889,11 @@ class EngineMixin:
         self.stop_effect_test()
         self.stop_sequence_takeover()
         self.stop_playback(); self.release_flashes()
-        previous=self.states; self.states={}
-        warnings=[]
-        if use_model_defaults:
-            for i,f in enumerate(self.data['fixtures']):
-                try:
-                    self.states[i]=self.fixture_off_state(self.data['models'][f['model']])
-                except (ValueError,KeyError,TypeError) as exc:
-                    # A malformed model must not keep other lights running.
-                    # Its address slots stay zero in the fresh DMX frame.
-                    warnings.append(f"{f.get('name','Armatur')}: {exc}")
+        warnings=self.prepare_off_output(use_model_defaults)
         for device in self.data.get('wled_devices',[]):
-            key=wled_key(device); state=copy.deepcopy(previous.get(key,{})); state['on']=False
-            self.states[key]=state
+            key=wled_key(device)
             worker=self.wled_workers.get(key)
-            if worker is not None: worker.publish(state)
-        self.frames={u:bytearray(512) for u in range(1,9)}
-        if use_model_defaults:
-            self.render_states(self.states,self.frames,0.,{})
+            if worker is not None:worker.publish(self.states[key])
         self.dmx_output.publish(self.frames[1])
         artnet=getattr(self,'artnet_output',None)
         if artnet is not None: artnet.publish(self.frames)

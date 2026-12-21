@@ -1,0 +1,30 @@
+ELC+ – KORTE STROBE-PULSER OG SYNKRON KORTRAMME
+================================================
+
+Dette er en liten oppdatering for ELC+ etter RGBW/strobe- og dialogfiksen.
+Pakk ut i prosjektmappen. Behold ui/ og tests/. Erstatt kun de tre
+programfilene strobe_preview.py, ui/live_preview.py og ui/control.py.
+Ta sikkerhetskopi først; prosjektdata, DMX, armaturer og modeller endres ikke.
+
+- Hver lyspuls vises i ca. 40 ms. Frekvensen bestemmer tiden mellom
+  pulsstartene, ikke hvor lenge lampen er tent.
+- 0,1 Hz: én kort puls hvert 10. sekund.
+- 1 Hz: én kort puls hvert sekund.
+- 10 Hz: én kort puls hvert 0,1 sekund (rask visning).
+- Vanlig visning begrenses fortsatt til 2 Hz. Rask visning aktiveres
+  midlertidig på kortet, opptil 15 Hz, via høyreklikk og bekreftelse.
+- Den synlige strobevisningen oppdateres med en 16 ms timer også ved
+  lav frekvens, slik at korte blink ikke går tapt ved vanlig DMX-oppdatering.
+- Kortets lysglød og ramme følger nøyaktig samme mappede lysverdier
+  som forhåndsvisningen, inklusive separate RGBW-grupper.
+- Dersom forhåndsvisningen er skjult, beholdes stabil kortramme.
+- UI-animasjoner av gir stabilt lys. Skjermens bildefrekvens og
+  arbeidsbelastning kan påvirke den faktisk viste pulsbredden/farten.
+  Verdiene er visningsparametere, ikke en måling av det virkelige lyset.
+
+Tester:
+  python tests/test_strobe_preview.py
+  python tests/test_rgbw_strobe.py
+  python tests/test_strobe_ui.py
+De to første: 17 automatiserte tester bestått i dette miljøet.
+PySide6/Windows-grensesnittet er ikke kjørt her.

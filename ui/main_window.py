@@ -206,7 +206,11 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         except Exception as e:
             self.artnet_config=default_artnet_config(); self.artnet_error='Ugyldig Art-Net-konfigurasjon: '+str(e)
         self.wled_workers={}; self.wled_card_updates=[]; self.wled_status_time=0
+        # Set base state before cards and workers start. WLED's desired off
+        # state is retained until the device has been identity-verified.
+        self.initialize_startup_off()
         self.sync_wled_workers()
+        self.update_wled()
         self.takeover_border=q.Frame(self,fg_color='transparent',corner_radius=0); self.takeover_border.pack(fill='both',expand=True)
         self.window_content=q.Frame(self.takeover_border,fg_color=theme.BACKGROUND,corner_radius=0); self.window_content.pack(fill='both',expand=True,padx=5,pady=5)
         # Vertical outer shell: sidebar + page above a truly full-width status strip.
@@ -252,6 +256,9 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         self.dmx_output = SimDMXOutput(hz=25) if SIMULATE else DMXOutput(hz=25)
         self.closing = False
         self.protocol('WM_DELETE_WINDOW', self.close_app)
+        # Never start the USB worker with its default zero-filled buffer.
+        # The Art-Net starter likewise publishes self.frames before start().
+        self.dmx_output.publish(self.frames[1])
         self.dmx_output.start()
         if self.artnet_config['enabled']:
             try: self.start_artnet_output()

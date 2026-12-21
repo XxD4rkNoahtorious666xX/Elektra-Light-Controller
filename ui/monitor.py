@@ -191,63 +191,27 @@ class MonitorPages:
 
 
     def channel_page(self):
-        if not self.require_dev(): return
-        self.page('Kanalstyring')
-        # Keep the channel page in its own container when navigating away.
-        self.scroll_page._parent_frame.destroy()
-        cache=getattr(self,'channel_cache',None)
+        if not self.require_dev():return
+        from ui.channel_control import ChannelControlPanel
+        self.page('Kanalstyring',scroll=False)
         signature=json.dumps([self.data['fixtures'],self.data['models']],sort_keys=True)
-        if cache is not None and self.channel_signature!=signature:
-            cache.destroy(); cache=None
-        if cache is not None:
-            cache.pack(fill='both',expand=True,padx=10,pady=10)
-            self.channel_rows=self.cached_channel_rows
-            self.scroll_page=self.channel_scroll
-            self.refresh_channel_rows()
-            return
-        cache=q.Frame(self.body,fg_color='transparent'); self.channel_cache=cache
-        self.channel_signature=signature
-        cache.pack(fill='both',expand=True,padx=10,pady=10)
-        p=q.ScrollFrame(cache); p.pack(fill='both',expand=True)
-        self.scroll_page=self.channel_scroll=p
-        q.Label(p,text='Live DMX 0–255 · Manuell overstyring').pack(anchor='w',padx=8,pady=8)
-        self.btn(p,'Frigi alle manuelle kanaler',lambda:[self.release_raw(i) for i in range(len(self.data['fixtures']))])
-        bg=theme.PANEL; fg=theme.TEXT
-        def button(parent,text,command,**kw):
-            return q.Button(parent,text=text,command=command,bg=theme.NAV_BUTTON,fg=fg,activebackground=theme.NAV_HOVER,activeforeground=fg,disabledforeground=theme.DISABLED_TEXT,relief='flat',bd=0,font=('Arial',10),**kw)
-        for i,f in enumerate(self.data['fixtures']):
-            card=q.Frame(p,bg=bg); card.pack(anchor='w',padx=5,pady=5)
-            q.Label(card,text=f['name'],bg=bg,fg=fg,font=('Arial',16,'bold')).pack(anchor='w',padx=10,pady=8)
-            button(card,'Frigi armaturens kanaler',lambda i=i:self.release_raw(i)).pack(fill='x',padx=8,pady=4)
-            for j,c in enumerate(self.data['models'][f['model']]):
-                row=q.Frame(card,bg=bg); row.pack(fill='x',padx=5,pady=2)
-                q.Label(row,text=channel_name(c),width=120,anchor='w',bg=bg,fg=fg,font=('Arial',10)).pack(side='left')
-                value=self.frames[f['universe']][f['address']-1+j]
-                live=q.Label(row,text=f'{value:03}',width=36,bg=bg,fg=fg,font=('Consolas',15,'bold')); live.pack(side='left',padx=4)
-                entry=q.Entry(row,width=62,bg=theme.BUTTON,fg=fg,insertbackground=fg,relief='flat',font=('Arial',11)); entry.insert(0,str(value)); entry.pack(side='left',padx=3)
-                def commit(event=None,i=i,j=j,entry=entry):
-                    try:
-                        v=int(entry.get())
-                        if not 0<=v<=255: raise ValueError()
-                    except ValueError: return self.error('Skriv et heltall fra 0 til 255')
-                    self.raw_channel(i,j,v)
-                entry.bind('<Return>',commit)
-                button(row,'Sett',commit,width=58).pack(side='left',padx=3)
-                release=button(row,'Frigi',lambda i=i,j=j:self.release_raw(i,j),width=58); release.pack(side='left',padx=3)
-                self.channel_rows.append([i,j,live,release,None,None])
-        self.cached_channel_rows=self.channel_rows
+        cache=getattr(self,'channel_cache',None)
+        if q._valid(cache) and getattr(self,'channel_signature',None)!=signature:
+            cache.destroy();cache=None
+        if not q._valid(cache):
+            cache=q.Frame(self.body,fg_color='transparent');self.channel_cache=cache
+            self.channel_signature=signature
+            self.channel_panel=ChannelControlPanel(cache,self)
+            cache.layout().addWidget(self.channel_panel,0,0)
+        cache.pack(fill='both',expand=True,padx=10,pady=(0,10))
+        self.scroll_page=cache
         self.refresh_channel_rows()
 
 
     def refresh_channel_rows(self):
-        for row in self.channel_rows:
-            i,j,live,release,last_value,last_manual=row
-            f=self.data['fixtures'][i]; v=self.frames[f['universe']][f['address']-1+j]
-            manual=str(j) in self.fixture_state(i).get('raw',{})
-            if v!=last_value: live.configure(text=f'{v:03}'); row[4]=v
-            if manual!=last_manual:
-                live.configure(fg=theme.WARNING_TEXT if manual else theme.TEXT)
-                release.configure(state='normal' if manual else 'disabled'); row[5]=manual
+        panel=getattr(self,'channel_panel',None)
+        if q._valid(getattr(self,'channel_cache',None)) and q._valid(panel):
+            panel.refresh()
 
 
     def channel_ui_tick(self):

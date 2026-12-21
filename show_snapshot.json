@@ -302,7 +302,7 @@
     "853aa6d7352943da97492decf08d0137": {
       "model": [
         {
-          "role": "Dimmer",
+          "role": "Strobe",
           "min": 0,
           "max": 255,
           "off": 0,
@@ -328,7 +328,9 @@
               "button_off": 0,
               "button_on": 255
             }
-          ]
+          ],
+          "effect_category": "Lys",
+          "name": "Frekvens"
         },
         {
           "role": "Dimmer",
@@ -347,7 +349,9 @@
               "button_off": 0,
               "button_on": 220
             }
-          ]
+          ],
+          "effect_category": "Lys",
+          "name": "Lysstyrke"
         }
       ],
       "name": "strobe ved bar",
@@ -674,7 +678,7 @@
     "06339ff84d364458b5b42cf629d58f21": {
       "model": [
         {
-          "role": "Dimmer",
+          "role": "Strobe",
           "min": 0,
           "max": 255,
           "off": 0,
@@ -700,7 +704,9 @@
               "button_off": 0,
               "button_on": 255
             }
-          ]
+          ],
+          "effect_category": "Lys",
+          "name": "Frekvens"
         },
         {
           "role": "Dimmer",
@@ -719,7 +725,9 @@
               "button_off": 0,
               "button_on": 220
             }
-          ]
+          ],
+          "effect_category": "Lys",
+          "name": "Lysstyrke"
         }
       ],
       "name": "strobe ved kiosk",
@@ -851,7 +859,7 @@
           "role": "Egendefinert",
           "min": 0,
           "max": 255,
-          "off": 0,
+          "off": 128,
           "choices": "",
           "controls": [
             {
@@ -882,7 +890,7 @@
               "restore": true
             }
           ],
-          "effect_category": "Lys",
+          "effect_category": "Ingen",
           "name": "Sidemotor 1"
         },
         {
@@ -924,7 +932,7 @@
           "name": "Sidemotor 3"
         },
         {
-          "role": "Egendefinert",
+          "role": "Dimmer",
           "min": 0,
           "max": 255,
           "off": 0,
@@ -945,7 +953,7 @@
           "name": "Hovedlysbryter"
         },
         {
-          "role": "Egendefinert",
+          "role": "Strobe",
           "min": 0,
           "max": 255,
           "off": 0,
@@ -961,7 +969,14 @@
             }
           ],
           "effect_category": "Ingen",
-          "name": "Lysfrekvens"
+          "name": "Lysfrekvens",
+          "strobe_preview": {
+            "target": 6,
+            "lo": 1,
+            "hi": 255,
+            "hz_lo": 1.0,
+            "hz_hi": 20.0
+          }
         },
         {
           "role": "Rød",
@@ -1207,7 +1222,7 @@
           "role": "Pan",
           "min": 0,
           "max": 255,
-          "off": 0,
+          "off": 128,
           "choices": "",
           "controls": [
             {
@@ -1226,7 +1241,7 @@
           "role": "Pan Fine",
           "min": 0,
           "max": 255,
-          "off": 0,
+          "off": 128,
           "choices": "",
           "controls": [
             {
@@ -1245,7 +1260,7 @@
           "role": "Tilt",
           "min": 0,
           "max": 255,
-          "off": 0,
+          "off": 128,
           "choices": "",
           "controls": [
             {
@@ -1264,7 +1279,7 @@
           "role": "Tilt Fine",
           "min": 0,
           "max": 255,
-          "off": 0,
+          "off": 128,
           "choices": "",
           "controls": [
             {

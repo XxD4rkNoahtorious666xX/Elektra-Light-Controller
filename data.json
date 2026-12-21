@@ -38,9 +38,128 @@
         ]
       }
     ],
-    "Strobe": [
+    "Standard (med led-ring)": [
       {
-        "role": "Dimmer",
+        "role": "Pan",
+        "min": 0,
+        "max": 255,
+        "off": 128,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ],
+        "effect_category": "Bevegelse",
+        "name": ""
+      },
+      {
+        "role": "Pan Fine",
+        "min": 0,
+        "max": 255,
+        "off": 128,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ],
+        "effect_category": "Bevegelse",
+        "name": ""
+      },
+      {
+        "role": "Tilt",
+        "min": 0,
+        "max": 255,
+        "off": 128,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ],
+        "effect_category": "Bevegelse",
+        "name": ""
+      },
+      {
+        "role": "Tilt Fine",
+        "min": 0,
+        "max": 255,
+        "off": 128,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Slider",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          }
+        ],
+        "effect_category": "Bevegelse",
+        "name": ""
+      },
+      {
+        "role": "Fargehjul",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [],
+        "effect_category": "Lys",
+        "name": "",
+        "color_picker_visibility": "Hovedlys",
+        "wheel_colors": [
+          {
+            "lo": 0,
+            "hi": 9,
+            "color": "#ffffff"
+          },
+          {
+            "lo": 10,
+            "hi": 19,
+            "color": "#ff0000"
+          },
+          {
+            "lo": 20,
+            "hi": 29,
+            "color": "#ffff00"
+          },
+          {
+            "lo": 30,
+            "hi": 39,
+            "color": "#0000ff"
+          },
+          {
+            "lo": 40,
+            "hi": 49,
+            "color": "#00aa00"
+          },
+          {
+            "lo": 50,
+            "hi": 59,
+            "color": "#ff5500"
+          }
+        ]
+      },
+      {
+        "role": "Ubrukt",
         "min": 0,
         "max": 255,
         "off": 0,
@@ -48,25 +167,38 @@
         "controls": [
           {
             "id": "legacy",
-            "control": "Flash",
-            "label": "sakte",
-            "visibility": "Alltid synlig",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 200
-          },
-          {
-            "id": "3db5358ea1924a6794ebd530e2f5d28f",
-            "control": "Flash",
-            "label": "rask",
-            "visibility": "Alltid synlig",
+            "control": "Verdi",
+            "label": "",
+            "visibility": "Sammenleggbar",
             "color": "#344e6c",
             "restore": true,
             "button_off": 0,
             "button_on": 255
           }
-        ]
+        ],
+        "effect_category": "Ingen",
+        "name": ""
+      },
+      {
+        "role": "Ubrukt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Verdi",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       },
       {
         "role": "Dimmer",
@@ -77,15 +209,109 @@
         "controls": [
           {
             "id": "legacy",
+            "control": "Slider",
+            "label": "Lysstyrke",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true
+          },
+          {
+            "id": "dd2041ba72f64c53ae51ef97be328fdb",
             "control": "Toggle",
             "label": "av / på",
-            "visibility": "Alltid synlig",
+            "visibility": "Hovedlys",
             "color": "#344e6c",
             "restore": true,
             "button_off": 0,
-            "button_on": 220
+            "button_on": 255
           }
-        ]
+        ],
+        "effect_category": "Lys",
+        "name": ""
+      },
+      {
+        "role": "Ubrukt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Verdi",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ],
+        "effect_category": "Ingen",
+        "name": ""
+      },
+      {
+        "role": "Ubrukt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Verdi",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ],
+        "effect_category": "Ingen",
+        "name": ""
+      },
+      {
+        "role": "Ubrukt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Verdi",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ],
+        "effect_category": "Ingen",
+        "name": ""
+      },
+      {
+        "role": "Ubrukt",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Verdi",
+            "label": "",
+            "visibility": "Sammenleggbar",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ],
+        "effect_category": "Ingen",
+        "name": ""
       }
     ],
     "Standard": [
@@ -93,7 +319,7 @@
         "role": "Pan",
         "min": 0,
         "max": 255,
-        "off": 0,
+        "off": 128,
         "choices": "",
         "controls": [
           {
@@ -112,7 +338,7 @@
         "role": "Pan Fine",
         "min": 0,
         "max": 255,
-        "off": 0,
+        "off": 128,
         "choices": "",
         "controls": [
           {
@@ -131,7 +357,7 @@
         "role": "Tilt",
         "min": 0,
         "max": 255,
-        "off": 0,
+        "off": 128,
         "choices": "",
         "controls": [
           {
@@ -150,7 +376,7 @@
         "role": "Tilt Fine",
         "min": 0,
         "max": 255,
-        "off": 0,
+        "off": 128,
         "choices": "",
         "controls": [
           {
@@ -483,6 +709,67 @@
         "name": ""
       }
     ],
+    "Strobe": [
+      {
+        "role": "Strobe",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Flash",
+            "label": "sakte",
+            "visibility": "Alltid synlig",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 200
+          },
+          {
+            "id": "3db5358ea1924a6794ebd530e2f5d28f",
+            "control": "Flash",
+            "label": "rask",
+            "visibility": "Alltid synlig",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 255
+          }
+        ],
+        "effect_category": "Lys",
+        "name": "Frekvens",
+        "strobe_preview": {
+          "target": 1,
+          "lo": 0,
+          "hi": 255,
+          "hz_lo": 0.1,
+          "hz_hi": 8.0
+        }
+      },
+      {
+        "role": "Dimmer",
+        "min": 0,
+        "max": 255,
+        "off": 0,
+        "choices": "",
+        "controls": [
+          {
+            "id": "legacy",
+            "control": "Toggle",
+            "label": "av / på",
+            "visibility": "Alltid synlig",
+            "color": "#344e6c",
+            "restore": true,
+            "button_off": 0,
+            "button_on": 220
+          }
+        ],
+        "effect_category": "Lys",
+        "name": "Lysstyrke"
+      }
+    ],
     "UFO": [
       {
         "role": "Egendefinert",
@@ -528,7 +815,7 @@
         "role": "Egendefinert",
         "min": 0,
         "max": 255,
-        "off": 0,
+        "off": 128,
         "choices": "",
         "controls": [
           {
@@ -559,7 +846,7 @@
             "restore": true
           }
         ],
-        "effect_category": "Lys",
+        "effect_category": "Ingen",
         "name": "Sidemotor 1"
       },
       {
@@ -601,7 +888,7 @@
         "name": "Sidemotor 3"
       },
       {
-        "role": "Egendefinert",
+        "role": "Dimmer",
         "min": 0,
         "max": 255,
         "off": 0,
@@ -622,7 +909,7 @@
         "name": "Hovedlysbryter"
       },
       {
-        "role": "Egendefinert",
+        "role": "Strobe",
         "min": 0,
         "max": 255,
         "off": 0,
@@ -638,7 +925,14 @@
           }
         ],
         "effect_category": "Ingen",
-        "name": "Lysfrekvens"
+        "name": "Lysfrekvens",
+        "strobe_preview": {
+          "target": 6,
+          "lo": 1,
+          "hi": 255,
+          "hz_lo": 1.0,
+          "hz_hi": 20.0
+        }
       },
       {
         "role": "Rød",
@@ -854,282 +1148,6 @@
         ],
         "effect_category": "Ingen",
         "name": "Random"
-      }
-    ],
-    "Standard (med led-ring)": [
-      {
-        "role": "Pan",
-        "min": 0,
-        "max": 255,
-        "off": 128,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Slider",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true
-          }
-        ],
-        "effect_category": "Bevegelse",
-        "name": ""
-      },
-      {
-        "role": "Pan Fine",
-        "min": 0,
-        "max": 255,
-        "off": 128,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Slider",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true
-          }
-        ],
-        "effect_category": "Bevegelse",
-        "name": ""
-      },
-      {
-        "role": "Tilt",
-        "min": 0,
-        "max": 255,
-        "off": 128,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Slider",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true
-          }
-        ],
-        "effect_category": "Bevegelse",
-        "name": ""
-      },
-      {
-        "role": "Tilt Fine",
-        "min": 0,
-        "max": 255,
-        "off": 128,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Slider",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true
-          }
-        ],
-        "effect_category": "Bevegelse",
-        "name": ""
-      },
-      {
-        "role": "Fargehjul",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [],
-        "effect_category": "Lys",
-        "name": "",
-        "color_picker_visibility": "Hovedlys",
-        "wheel_colors": [
-          {
-            "lo": 0,
-            "hi": 9,
-            "color": "#ffffff"
-          },
-          {
-            "lo": 10,
-            "hi": 19,
-            "color": "#ff0000"
-          },
-          {
-            "lo": 20,
-            "hi": 29,
-            "color": "#ffff00"
-          },
-          {
-            "lo": 30,
-            "hi": 39,
-            "color": "#0000ff"
-          },
-          {
-            "lo": 40,
-            "hi": 49,
-            "color": "#00aa00"
-          },
-          {
-            "lo": 50,
-            "hi": 59,
-            "color": "#ff5500"
-          }
-        ]
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Verdi",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Ingen",
-        "name": ""
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Verdi",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Ingen",
-        "name": ""
-      },
-      {
-        "role": "Dimmer",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Slider",
-            "label": "Lysstyrke",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true
-          },
-          {
-            "id": "dd2041ba72f64c53ae51ef97be328fdb",
-            "control": "Toggle",
-            "label": "av / på",
-            "visibility": "Hovedlys",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Lys",
-        "name": ""
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Verdi",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Ingen",
-        "name": ""
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Verdi",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Ingen",
-        "name": ""
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Verdi",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Ingen",
-        "name": ""
-      },
-      {
-        "role": "Ubrukt",
-        "min": 0,
-        "max": 255,
-        "off": 0,
-        "choices": "",
-        "controls": [
-          {
-            "id": "legacy",
-            "control": "Verdi",
-            "label": "",
-            "visibility": "Sammenleggbar",
-            "color": "#344e6c",
-            "restore": true,
-            "button_off": 0,
-            "button_on": 255
-          }
-        ],
-        "effect_category": "Ingen",
-        "name": ""
       }
     ]
   },
@@ -1622,7 +1640,7 @@
       "853aa6d7352943da97492decf08d0137": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -1648,7 +1666,9 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens"
           },
           {
             "role": "Dimmer",
@@ -1667,7 +1687,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved bar",
@@ -2106,7 +2128,7 @@
       "06339ff84d364458b5b42cf629d58f21": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -2132,7 +2154,9 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens"
           },
           {
             "role": "Dimmer",
@@ -2151,7 +2175,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved kiosk",
@@ -2283,7 +2309,7 @@
             "role": "Egendefinert",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -2314,7 +2340,7 @@
                 "restore": true
               }
             ],
-            "effect_category": "Lys",
+            "effect_category": "Ingen",
             "name": "Sidemotor 1"
           },
           {
@@ -2356,7 +2382,7 @@
             "name": "Sidemotor 3"
           },
           {
-            "role": "Egendefinert",
+            "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -2377,7 +2403,7 @@
             "name": "Hovedlysbryter"
           },
           {
-            "role": "Egendefinert",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -2393,7 +2419,14 @@
               }
             ],
             "effect_category": "Ingen",
-            "name": "Lysfrekvens"
+            "name": "Lysfrekvens",
+            "strobe_preview": {
+              "target": 6,
+              "lo": 1,
+              "hi": 255,
+              "hz_lo": 1.0,
+              "hz_hi": 20.0
+            }
           },
           {
             "role": "Rød",
@@ -2639,7 +2672,7 @@
             "role": "Pan",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -2658,7 +2691,7 @@
             "role": "Pan Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -2677,7 +2710,7 @@
             "role": "Tilt",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -2696,7 +2729,7 @@
             "role": "Tilt Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -3081,25 +3114,25 @@
                 "role": "Pan",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Pan Fine",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Tilt",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Tilt Fine",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Ubrukt",
@@ -3180,7 +3213,7 @@
             "role": "Pan",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -3199,7 +3232,7 @@
             "role": "Pan Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -3218,7 +3251,7 @@
             "role": "Tilt",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -3237,7 +3270,7 @@
             "role": "Tilt Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -3621,25 +3654,25 @@
                 "role": "Pan",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Pan Fine",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Tilt",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Tilt Fine",
                 "min": 0,
                 "max": 255,
-                "off": 0
+                "off": 128
               },
               {
                 "role": "Ubrukt",
@@ -4123,7 +4156,7 @@
       "853aa6d7352943da97492decf08d0137": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -4149,7 +4182,9 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens"
           },
           {
             "role": "Dimmer",
@@ -4168,7 +4203,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved bar",
@@ -4512,7 +4549,7 @@
       "06339ff84d364458b5b42cf629d58f21": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -4538,7 +4575,9 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens"
           },
           {
             "role": "Dimmer",
@@ -4557,7 +4596,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved kiosk",
@@ -4705,7 +4746,7 @@
             "role": "Egendefinert",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -4736,7 +4777,7 @@
                 "restore": true
               }
             ],
-            "effect_category": "Lys",
+            "effect_category": "Ingen",
             "name": "Sidemotor 1"
           },
           {
@@ -4778,7 +4819,7 @@
             "name": "Sidemotor 3"
           },
           {
-            "role": "Egendefinert",
+            "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -4799,7 +4840,7 @@
             "name": "Hovedlysbryter"
           },
           {
-            "role": "Egendefinert",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -4815,7 +4856,14 @@
               }
             ],
             "effect_category": "Ingen",
-            "name": "Lysfrekvens"
+            "name": "Lysfrekvens",
+            "strobe_preview": {
+              "target": 6,
+              "lo": 1,
+              "hi": 255,
+              "hz_lo": 1.0,
+              "hz_hi": 20.0
+            }
           },
           {
             "role": "Rød",
@@ -5061,7 +5109,7 @@
             "role": "Pan",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5080,7 +5128,7 @@
             "role": "Pan Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5099,7 +5147,7 @@
             "role": "Tilt",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5118,7 +5166,7 @@
             "role": "Tilt Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5493,7 +5541,7 @@
             "role": "Pan",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5512,7 +5560,7 @@
             "role": "Pan Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5531,7 +5579,7 @@
             "role": "Tilt",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -5550,7 +5598,7 @@
             "role": "Tilt Fine",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -6372,7 +6420,7 @@
       "853aa6d7352943da97492decf08d0137": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -6398,7 +6446,9 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens"
           },
           {
             "role": "Dimmer",
@@ -6417,7 +6467,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved bar",
@@ -6761,7 +6813,7 @@
       "06339ff84d364458b5b42cf629d58f21": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -6787,7 +6839,9 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens"
           },
           {
             "role": "Dimmer",
@@ -6806,7 +6860,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved kiosk",
@@ -6949,7 +7005,7 @@
             "role": "Egendefinert",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -6980,7 +7036,7 @@
                 "restore": true
               }
             ],
-            "effect_category": "Lys",
+            "effect_category": "Ingen",
             "name": "Sidemotor 1"
           },
           {
@@ -7022,7 +7078,7 @@
             "name": "Sidemotor 3"
           },
           {
-            "role": "Egendefinert",
+            "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -7043,7 +7099,7 @@
             "name": "Hovedlysbryter"
           },
           {
-            "role": "Egendefinert",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -7059,7 +7115,14 @@
               }
             ],
             "effect_category": "Ingen",
-            "name": "Lysfrekvens"
+            "name": "Lysfrekvens",
+            "strobe_preview": {
+              "target": 6,
+              "lo": 1,
+              "hi": 255,
+              "hz_lo": 1.0,
+              "hz_hi": 20.0
+            }
           },
           {
             "role": "Rød",
@@ -7684,7 +7747,7 @@
           "width": 40,
           "height": 30,
           "speed": 0.2,
-          "phase": 5.556683586563045,
+          "phase": 3.5749715901591164,
           "active": true,
           "random": [
             0,
@@ -7708,7 +7771,7 @@
       "853aa6d7352943da97492decf08d0137": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -7734,7 +7797,16 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens",
+            "strobe_preview": {
+              "target": 1,
+              "lo": 0,
+              "hi": 255,
+              "hz_lo": 0.1,
+              "hz_hi": 8.0
+            }
           },
           {
             "role": "Dimmer",
@@ -7753,7 +7825,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved bar",
@@ -8073,7 +8147,7 @@
           "width": 40,
           "height": 30,
           "speed": 0.2,
-          "phase": 5.468849305521825,
+          "phase": 3.487137309117895,
           "active": true,
           "random": [
             0,
@@ -8097,7 +8171,7 @@
       "06339ff84d364458b5b42cf629d58f21": {
         "model": [
           {
-            "role": "Dimmer",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -8123,7 +8197,16 @@
                 "button_off": 0,
                 "button_on": 255
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Frekvens",
+            "strobe_preview": {
+              "target": 1,
+              "lo": 0,
+              "hi": 255,
+              "hz_lo": 0.1,
+              "hz_hi": 8.0
+            }
           },
           {
             "role": "Dimmer",
@@ -8142,7 +8225,9 @@
                 "button_off": 0,
                 "button_on": 220
               }
-            ]
+            ],
+            "effect_category": "Lys",
+            "name": "Lysstyrke"
           }
         ],
         "name": "strobe ved kiosk",
@@ -8274,7 +8359,7 @@
             "role": "Egendefinert",
             "min": 0,
             "max": 255,
-            "off": 0,
+            "off": 128,
             "choices": "",
             "controls": [
               {
@@ -8305,7 +8390,7 @@
                 "restore": true
               }
             ],
-            "effect_category": "Lys",
+            "effect_category": "Ingen",
             "name": "Sidemotor 1"
           },
           {
@@ -8347,7 +8432,7 @@
             "name": "Sidemotor 3"
           },
           {
-            "role": "Egendefinert",
+            "role": "Dimmer",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -8368,7 +8453,7 @@
             "name": "Hovedlysbryter"
           },
           {
-            "role": "Egendefinert",
+            "role": "Strobe",
             "min": 0,
             "max": 255,
             "off": 0,
@@ -8384,7 +8469,14 @@
               }
             ],
             "effect_category": "Ingen",
-            "name": "Lysfrekvens"
+            "name": "Lysfrekvens",
+            "strobe_preview": {
+              "target": 6,
+              "lo": 1,
+              "hi": 255,
+              "hz_lo": 1.0,
+              "hz_hi": 20.0
+            }
           },
           {
             "role": "Rød",
@@ -8604,15 +8696,17 @@
         ],
         "name": "UFO",
         "state": {
-          "values": {},
+          "values": {
+            "6": 0
+          },
           "pattern": "Statisk",
           "pan": 128,
           "tilt": 128,
           "width": 40,
           "height": 30,
           "speed": 0.2,
-          "phase": 0,
-          "active": false,
+          "phase": 6.1462914126336825,
+          "active": true,
           "random": [
             0,
             0
@@ -8621,7 +8715,895 @@
             0,
             0
           ],
-          "elapsed": 0
+          "elapsed": 0,
+          "base_position": [
+            128,
+            128
+          ],
+          "position": [
+            128,
+            128
+          ]
+        }
+      },
+      "f5eb84d1722040508e22f94d612eaafe": {
+        "model": [
+          {
+            "role": "Pan",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Bevegelse",
+            "name": "Pan"
+          },
+          {
+            "role": "Pan Fine",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Pan fine",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Bevegelse",
+            "name": "Pan fine"
+          },
+          {
+            "role": "Tilt",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Tilt",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Tilt"
+          },
+          {
+            "role": "Tilt Fine",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Tilt fine"
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Verdi",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": ""
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Lysstyrke",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "3734ac7dce3a42cb89b6dd81b5813d07",
+                "control": "Toggle",
+                "label": "av / på",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Lys"
+          },
+          {
+            "role": "Strobe",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Strobe",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Strobe"
+          },
+          {
+            "role": "Fargehjul",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "29e5415167694532a8a3505bc133cdfa",
+                "control": "Verdi",
+                "label": "Hvit",
+                "visibility": "Farger",
+                "color": "#ffffff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 0
+              },
+              {
+                "id": "ce61907ea6684563a8bd42022e448e24",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Farger",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "ea11bb8a3b2c4254a1e7a58ae259e677",
+                "control": "Verdi",
+                "label": "Rød",
+                "visibility": "Farger",
+                "color": "#ff0000",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 10
+              },
+              {
+                "id": "4c5c7b5811fa4411a0ae1f0abc8f1dbb",
+                "control": "Verdi",
+                "label": "Gul",
+                "visibility": "Farger",
+                "color": "#ffff00",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 20
+              },
+              {
+                "id": "79dbc2a4dce24e56b1d9292f1ae32b37",
+                "control": "Verdi",
+                "label": "Blå",
+                "visibility": "Farger",
+                "color": "#0000ff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 30
+              },
+              {
+                "id": "5a1256ebb9dc40b0b45836937d0856c8",
+                "control": "Verdi",
+                "label": "Grønn",
+                "visibility": "Farger",
+                "color": "#008000",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 40
+              },
+              {
+                "id": "bfdd1b9a77604ea79cc5ed73627e60d4",
+                "control": "Verdi",
+                "label": "Orange",
+                "visibility": "Farger",
+                "color": "#ff5500",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 50
+              },
+              {
+                "id": "a47ba722e898435aba85dd3892016e8a",
+                "control": "Verdi",
+                "label": "Rosa",
+                "visibility": "Farger",
+                "color": "#ff55ff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 60
+              },
+              {
+                "id": "3788d6df13994b9ea028a5a53d2adbcd",
+                "control": "Verdi",
+                "label": "Aqua",
+                "visibility": "Farger",
+                "color": "#55ffff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 70
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Farger",
+            "wheel_colors": [
+              {
+                "lo": 0,
+                "hi": 9,
+                "color": "#ffffff"
+              },
+              {
+                "lo": 10,
+                "hi": 19,
+                "color": "#ff0000"
+              },
+              {
+                "lo": 20,
+                "hi": 29,
+                "color": "#ffff00"
+              },
+              {
+                "lo": 30,
+                "hi": 39,
+                "color": "#0000ff"
+              },
+              {
+                "lo": 40,
+                "hi": 49,
+                "color": "#008000"
+              },
+              {
+                "lo": 50,
+                "hi": 59,
+                "color": "#ff5500"
+              },
+              {
+                "lo": 60,
+                "hi": 69,
+                "color": "#ff55ff"
+              },
+              {
+                "lo": 70,
+                "hi": 79,
+                "color": "#55ffff"
+              }
+            ]
+          },
+          {
+            "role": "Gobo",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Gobo",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Gobo"
+          },
+          {
+            "role": "Prisme",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Prisme",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Prisme"
+          },
+          {
+            "role": "Zoom",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Zoom",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Zoom"
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Random",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "649edd2b5588445b81b9ecc88aa7dd0f",
+                "control": "Toggle",
+                "label": "Random",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 100
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Random"
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Verdi",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": ""
+          }
+        ],
+        "name": "Movinghead kjøleskap",
+        "state": {
+          "values": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0,
+            "5": 0,
+            "6": 0,
+            "7": 0,
+            "8": 0,
+            "9": 0,
+            "10": 0,
+            "11": 0,
+            "12": 0
+          },
+          "pattern": "Statisk",
+          "pan": 127.50194552529183,
+          "tilt": 127.50194552529183,
+          "width": 40,
+          "height": 30,
+          "speed": 0.2,
+          "phase": 2.2180057567676688,
+          "active": true,
+          "random": [
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "elapsed": 0,
+          "base_position": [
+            127.50194552529183,
+            127.50194552529183
+          ],
+          "position": [
+            127.50194552529183,
+            127.50194552529183
+          ]
+        }
+      },
+      "cf316bf717204d74a6433700d74ad8db": {
+        "model": [
+          {
+            "role": "Pan",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Bevegelse",
+            "name": "Pan"
+          },
+          {
+            "role": "Pan Fine",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Pan fine",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Bevegelse",
+            "name": "Pan fine"
+          },
+          {
+            "role": "Tilt",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Tilt",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Tilt"
+          },
+          {
+            "role": "Tilt Fine",
+            "min": 0,
+            "max": 255,
+            "off": 128,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Tilt fine"
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Verdi",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": ""
+          },
+          {
+            "role": "Dimmer",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Lysstyrke",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "3734ac7dce3a42cb89b6dd81b5813d07",
+                "control": "Toggle",
+                "label": "av / på",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Lys"
+          },
+          {
+            "role": "Strobe",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Strobe",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Strobe"
+          },
+          {
+            "role": "Fargehjul",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "29e5415167694532a8a3505bc133cdfa",
+                "control": "Verdi",
+                "label": "Hvit",
+                "visibility": "Farger",
+                "color": "#ffffff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 0
+              },
+              {
+                "id": "ce61907ea6684563a8bd42022e448e24",
+                "control": "Slider",
+                "label": "",
+                "visibility": "Farger",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "ea11bb8a3b2c4254a1e7a58ae259e677",
+                "control": "Verdi",
+                "label": "Rød",
+                "visibility": "Farger",
+                "color": "#ff0000",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 10
+              },
+              {
+                "id": "4c5c7b5811fa4411a0ae1f0abc8f1dbb",
+                "control": "Verdi",
+                "label": "Gul",
+                "visibility": "Farger",
+                "color": "#ffff00",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 20
+              },
+              {
+                "id": "79dbc2a4dce24e56b1d9292f1ae32b37",
+                "control": "Verdi",
+                "label": "Blå",
+                "visibility": "Farger",
+                "color": "#0000ff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 30
+              },
+              {
+                "id": "5a1256ebb9dc40b0b45836937d0856c8",
+                "control": "Verdi",
+                "label": "Grønn",
+                "visibility": "Farger",
+                "color": "#008000",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 40
+              },
+              {
+                "id": "bfdd1b9a77604ea79cc5ed73627e60d4",
+                "control": "Verdi",
+                "label": "Orange",
+                "visibility": "Farger",
+                "color": "#ff5500",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 50
+              },
+              {
+                "id": "a47ba722e898435aba85dd3892016e8a",
+                "control": "Verdi",
+                "label": "Rosa",
+                "visibility": "Farger",
+                "color": "#ff55ff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 60
+              },
+              {
+                "id": "3788d6df13994b9ea028a5a53d2adbcd",
+                "control": "Verdi",
+                "label": "Aqua",
+                "visibility": "Farger",
+                "color": "#55ffff",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 70
+              }
+            ],
+            "effect_category": "Lys",
+            "name": "Farger",
+            "wheel_colors": [
+              {
+                "lo": 0,
+                "hi": 9,
+                "color": "#ffffff"
+              },
+              {
+                "lo": 10,
+                "hi": 19,
+                "color": "#ff0000"
+              },
+              {
+                "lo": 20,
+                "hi": 29,
+                "color": "#ffff00"
+              },
+              {
+                "lo": 30,
+                "hi": 39,
+                "color": "#0000ff"
+              },
+              {
+                "lo": 40,
+                "hi": 49,
+                "color": "#008000"
+              },
+              {
+                "lo": 50,
+                "hi": 59,
+                "color": "#ff5500"
+              },
+              {
+                "lo": 60,
+                "hi": 69,
+                "color": "#ff55ff"
+              },
+              {
+                "lo": 70,
+                "hi": 79,
+                "color": "#55ffff"
+              }
+            ]
+          },
+          {
+            "role": "Gobo",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Gobo",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Gobo"
+          },
+          {
+            "role": "Prisme",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Prisme",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Prisme"
+          },
+          {
+            "role": "Zoom",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Zoom",
+                "visibility": "Lys",
+                "color": "#344e6c",
+                "restore": true
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Zoom"
+          },
+          {
+            "role": "Egendefinert",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Slider",
+                "label": "Random",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true
+              },
+              {
+                "id": "649edd2b5588445b81b9ecc88aa7dd0f",
+                "control": "Toggle",
+                "label": "Random",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 100
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": "Random"
+          },
+          {
+            "role": "Ubrukt",
+            "min": 0,
+            "max": 255,
+            "off": 0,
+            "choices": "",
+            "controls": [
+              {
+                "id": "legacy",
+                "control": "Verdi",
+                "label": "",
+                "visibility": "Sammenleggbar",
+                "color": "#344e6c",
+                "restore": true,
+                "button_off": 0,
+                "button_on": 255
+              }
+            ],
+            "effect_category": "Ingen",
+            "name": ""
+          }
+        ],
+        "name": "Movinghead TV",
+        "state": {
+          "values": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0,
+            "5": 0,
+            "6": 0,
+            "7": 0,
+            "8": 0,
+            "9": 0,
+            "10": 0,
+            "11": 0,
+            "12": 0
+          },
+          "pattern": "Statisk",
+          "pan": 127.50194552529183,
+          "tilt": 127.50194552529183,
+          "width": 40,
+          "height": 30,
+          "speed": 0.2,
+          "phase": 0.7575625214992334,
+          "active": true,
+          "random": [
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "elapsed": 0,
+          "base_position": [
+            127.50194552529183,
+            127.50194552529183
+          ],
+          "position": [
+            127.50194552529183,
+            127.50194552529183
+          ]
         }
       },
       "51a8540f65744d6ea886eab680fffbac": {
@@ -8711,12 +9693,62 @@
             }
           ]
         }
+      },
+      "278b2afb4a354a339cc811633c29384f": {
+        "type": "wled",
+        "name": "Test",
+        "state": {
+          "on": true,
+          "bri": 128,
+          "seg": [
+            {
+              "id": 0,
+              "on": true,
+              "bri": 255,
+              "col": [
+                [
+                  255,
+                  160,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0
+                ]
+              ],
+              "fx": 9,
+              "sx": 128,
+              "ix": 128,
+              "pal": 0,
+              "c1": 128,
+              "c2": 128,
+              "c3": 16,
+              "o1": false,
+              "o2": false,
+              "o3": false,
+              "rev": false,
+              "mi": false
+            }
+          ]
+        }
       }
     }
   },
   "model_groups": {
     "Såpeboblemaskin": [],
-    "Strobe": [],
+    "Standard (med led-ring)": [
+      {
+        "name": "Hovedlys",
+        "id": "5be7d1e3683b4b9895a688e36a174229",
+        "open": false
+      }
+    ],
     "Standard": [
       {
         "name": "Lys",
@@ -8729,6 +9761,7 @@
         "open": false
       }
     ],
+    "Strobe": [],
     "UFO": [
       {
         "name": "Midten",
@@ -8738,13 +9771,6 @@
       {
         "name": "Rundt",
         "id": "1c7946f2a9fa4247a36b5f1f82c0bee0",
-        "open": false
-      }
-    ],
-    "Standard (med led-ring)": [
-      {
-        "name": "Hovedlys",
-        "id": "5be7d1e3683b4b9895a688e36a174229",
         "open": false
       }
     ]
@@ -8836,7 +9862,7 @@
         "853aa6d7352943da97492decf08d0137": {
           "model": [
             {
-              "role": "Dimmer",
+              "role": "Strobe",
               "min": 0,
               "max": 255,
               "off": 0
@@ -8937,7 +9963,7 @@
         "06339ff84d364458b5b42cf629d58f21": {
           "model": [
             {
-              "role": "Dimmer",
+              "role": "Strobe",
               "min": 0,
               "max": 255,
               "off": 0
@@ -8973,7 +9999,7 @@
               "role": "Egendefinert",
               "min": 0,
               "max": 255,
-              "off": 0
+              "off": 128
             },
             {
               "role": "Egendefinert",
@@ -8989,122 +10015,6 @@
             },
             {
               "role": "Egendefinert",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Egendefinert",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Egendefinert",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Rød",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Grønn",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Blå",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Hvit",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Rød",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Grønn",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Blå",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Hvit",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Egendefinert",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Egendefinert",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Egendefinert",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            }
-          ],
-          "channel": {
-            "6": 0
-          },
-          "param": {}
-        },
-        "f5eb84d1722040508e22f94d612eaafe": {
-          "model": [
-            {
-              "role": "Pan",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Pan Fine",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Tilt",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Tilt Fine",
-              "min": 0,
-              "max": 255,
-              "off": 0
-            },
-            {
-              "role": "Ubrukt",
               "min": 0,
               "max": 255,
               "off": 0
@@ -9122,25 +10032,49 @@
               "off": 0
             },
             {
-              "role": "Fargehjul",
+              "role": "Rød",
               "min": 0,
               "max": 255,
               "off": 0
             },
             {
-              "role": "Gobo",
+              "role": "Grønn",
               "min": 0,
               "max": 255,
               "off": 0
             },
             {
-              "role": "Prisme",
+              "role": "Blå",
               "min": 0,
               "max": 255,
               "off": 0
             },
             {
-              "role": "Zoom",
+              "role": "Hvit",
+              "min": 0,
+              "max": 255,
+              "off": 0
+            },
+            {
+              "role": "Rød",
+              "min": 0,
+              "max": 255,
+              "off": 0
+            },
+            {
+              "role": "Grønn",
+              "min": 0,
+              "max": 255,
+              "off": 0
+            },
+            {
+              "role": "Blå",
+              "min": 0,
+              "max": 255,
+              "off": 0
+            },
+            {
+              "role": "Hvit",
               "min": 0,
               "max": 255,
               "off": 0
@@ -9152,7 +10086,13 @@
               "off": 0
             },
             {
-              "role": "Ubrukt",
+              "role": "Egendefinert",
+              "min": 0,
+              "max": 255,
+              "off": 0
+            },
+            {
+              "role": "Egendefinert",
               "min": 0,
               "max": 255,
               "off": 0
@@ -9455,25 +10395,25 @@
           "role": "Pan",
           "min": 0,
           "max": 255,
-          "off": 0
+          "off": 128
         },
         {
           "role": "Pan Fine",
           "min": 0,
           "max": 255,
-          "off": 0
+          "off": 128
         },
         {
           "role": "Tilt",
           "min": 0,
           "max": 255,
-          "off": 0
+          "off": 128
         },
         {
           "role": "Tilt Fine",
           "min": 0,
           "max": 255,
-          "off": 0
+          "off": 128
         },
         {
           "role": "Ubrukt",
@@ -9655,7 +10595,7 @@
     {
       "id": "278b2afb4a354a339cc811633c29384f",
       "name": "Test",
-      "host": "192.168.68.109",
+      "host": "192.168.68.101",
       "mac": "b0cbd8c2fe58"
     }
   ],
@@ -9683,11 +10623,11 @@
       ],
       "dmx:06339ff84d364458b5b42cf629d58f21": [
         1340,
-        200
+        320
       ],
       "dmx:961b597ae3ab4fdf88555756daac8459": [
         1340,
-        380
+        620
       ],
       "dmx:a385333ac0b24453bf9cfcacbd91eaab": [
         20,
@@ -9749,6 +10689,1636 @@
             "Ubrukt"
           ]
         }
+      }
+    }
+  },
+  "model_visuals": {
+    "Standard (med led-ring)": {
+      "id": "74e5b7f319604645966ef298d279fcc4",
+      "name": "Standard movinghead",
+      "shape": "spot",
+      "width": 100,
+      "length": 100,
+      "universe": 0,
+      "start": 1,
+      "channels": {
+        "pan": 1,
+        "pan_fine": 2,
+        "tilt": 3,
+        "tilt_fine": 4,
+        "dimmer": 0,
+        "red": 0,
+        "green": 0,
+        "blue": 0
+      },
+      "pan": {
+        "travel": 540,
+        "offset": 0,
+        "invert": false
+      },
+      "tilt": {
+        "travel": 270,
+        "offset": 270,
+        "invert": false
+      }
+    },
+    "Strobe": {
+      "id": "0abf6ad3c98b4ede9348b2a42201b3f2",
+      "name": "Strobe ved bar 2",
+      "shape": "custom",
+      "width": 100,
+      "length": 100,
+      "universe": 0,
+      "start": 1,
+      "channels": {
+        "pan": 0,
+        "pan_fine": 0,
+        "tilt": 0,
+        "tilt_fine": 0,
+        "dimmer": 2,
+        "red": 0,
+        "green": 0,
+        "blue": 0
+      },
+      "pan": {
+        "travel": 540,
+        "offset": 0,
+        "invert": false
+      },
+      "tilt": {
+        "travel": 270,
+        "offset": 0,
+        "invert": false
+      },
+      "parts": [
+        {
+          "id": "9b1b51e2d6794876b52e9280a46ea376",
+          "name": "Strobehus",
+          "kind": "box",
+          "parent": null,
+          "position": [
+            0.0,
+            0.0,
+            0.441
+          ],
+          "rotation": [
+            -9.0,
+            0.0,
+            13.0
+          ],
+          "offset": [
+            0.0,
+            0.09,
+            0.0
+          ],
+          "size": [
+            2.608,
+            0.78,
+            0.43
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "f8f65d787e4b4cc2ba1f32b929e49ea6",
+          "name": "Øvre skråside",
+          "kind": "polygon",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.040000000000000036,
+            0.215
+          ],
+          "rotation": [
+            90.0,
+            0.0,
+            90.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            1.04,
+            0.4863598667653407,
+            2.6144
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": [],
+          "sides": 3
+        },
+        {
+          "id": "ad0b853cd8484575b788497d8f203a7a",
+          "name": "Nedre skråside",
+          "kind": "polygon",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.040000000000000036,
+            -0.215
+          ],
+          "rotation": [
+            90.0,
+            0.0,
+            90.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            1.04,
+            0.4863598667653407,
+            2.6144
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": [],
+          "sides": 3
+        },
+        {
+          "id": "f7b2186a16054e058cc6cbea4d3328b0",
+          "name": "Rammekant",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.3496,
+            -0.39064
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.6220000000000003,
+            0.15200000000000002,
+            0.0722
+          ],
+          "color": "#292b30",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "3314a813b48842bb8946ba68a71d1e67",
+          "name": "Endestykke",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            -1.16052,
+            -0.34884000000000004,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.30096,
+            0.14896,
+            0.709
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "7b5cd911ee5644eba860f93a1e406057",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            -1.1856,
+            -0.443,
+            -0.24016
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "f647809e7a1843a4ac74ef75fa6ac88d",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            -1.1856,
+            -0.443,
+            -0.12008
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "9b0c7701bc1648b98d6f8cc5c8be046d",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            -1.1856,
+            -0.443,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "9db5a254e3784632bae7cba606620529",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            -1.1856,
+            -0.443,
+            0.12008
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "18ca126db2ce49aca4a413d346084e3a",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            -1.1856,
+            -0.443,
+            0.24016
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "1ef9905c258e4ea8b4b186606141d515",
+          "name": "Rammekant",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.3496,
+            0.39064
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.6220000000000003,
+            0.15200000000000002,
+            0.0722
+          ],
+          "color": "#292b30",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "bcd1329ff72347f7a6992452e728d1fd",
+          "name": "Endestykke",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            1.16052,
+            -0.34884000000000004,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.30096,
+            0.14896,
+            0.709
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "fae150b55c2347b0b08b246e559c235a",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            1.1856,
+            -0.443,
+            -0.24016
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "df8c1076bf0245aea8fe433529b6fd2f",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            1.1856,
+            -0.443,
+            -0.12008
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "5a6b0f320b3e4921a69ed874125c86d8",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            1.1856,
+            -0.443,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "0aaa197f55a54f099850a438c56d157c",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            1.1856,
+            -0.443,
+            0.12008
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "0f01142e146e49e89cb85121ce6e5646",
+          "name": "Luftespalte",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            1.1856,
+            -0.443,
+            0.24016
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.1444,
+            0.03,
+            0.0456
+          ],
+          "color": "#0a0c10",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "8692577e8c8643ccae473e225e890bb2",
+          "name": "Lysflate",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.432,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            1.98,
+            0.034,
+            0.675
+          ],
+          "color": "#ffffff",
+          "optical": true,
+          "motions": []
+        },
+        {
+          "id": "59b80021593d43f7af914c7ef3db14d1",
+          "name": "Frekvensskala",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.48260000000000003,
+            -0.38988
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            1.8468000000000002,
+            0.03,
+            0.03344
+          ],
+          "color": "#535a62",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "f1febf87603b405c86bb47b5c3162cb0",
+          "name": "Frekvensindikator",
+          "kind": "box",
+          "parent": "9b1b51e2d6794876b52e9280a46ea376",
+          "position": [
+            0.0,
+            -0.53808,
+            -0.38988
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08360000000000001,
+            0.03496,
+            0.05472
+          ],
+          "color": "#ffb34d",
+          "optical": false,
+          "motions": [
+            {
+              "id": "6abfd7e9b5d044d9a5cda118095c64a4",
+              "name": "Frekvens",
+              "kind": "translate",
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "minimum": -0.8815999999999999,
+              "maximum": 0.8815999999999999,
+              "channel": 1,
+              "fine": 0,
+              "default": 0
+            }
+          ]
+        }
+      ]
+    },
+    "UFO": {
+      "id": "37d42466288f4307adfb521e13870747",
+      "name": "UFO RGBW – Avrundet",
+      "shape": "custom",
+      "width": 100,
+      "length": 100,
+      "universe": 0,
+      "start": 1,
+      "channels": {
+        "pan": 0,
+        "pan_fine": 0,
+        "tilt": 0,
+        "tilt_fine": 0,
+        "dimmer": 0,
+        "red": 0,
+        "green": 0,
+        "blue": 0
+      },
+      "pan": {
+        "travel": 540,
+        "offset": 0,
+        "invert": false
+      },
+      "tilt": {
+        "travel": 270,
+        "offset": 0,
+        "invert": false
+      },
+      "parts": [
+        {
+          "id": "3d2400fe8a2448469a4e6606ad34b9d7",
+          "name": "Fast sokkel",
+          "kind": "polygon",
+          "parent": null,
+          "position": [
+            0.0,
+            0.0,
+            0.3
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.12,
+            2.12,
+            0.6
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": [],
+          "sides": 16,
+          "soft_edges": true
+        },
+        {
+          "id": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "name": "Hovedrotasjon",
+          "kind": "polygon",
+          "parent": "3d2400fe8a2448469a4e6606ad34b9d7",
+          "position": [
+            0.0,
+            0.0,
+            0.788
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.144,
+            2.144,
+            0.936
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": [
+            {
+              "id": "05f96abb590f495db6819d98f725179b",
+              "name": "Hovedrotasjon",
+              "kind": "rotate",
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "minimum": -180.0,
+              "maximum": 180.0,
+              "channel": 1,
+              "fine": 0,
+              "default": 32768
+            }
+          ],
+          "sides": 6,
+          "soft_edges": true
+        },
+        {
+          "id": "efc751dcd3b348978ce6b8ffb43b0239",
+          "name": "Sekskantet lokk",
+          "kind": "polygon",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            0.0,
+            0.0,
+            0.48
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            2.264,
+            2.264,
+            0.224
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": [],
+          "sides": 6,
+          "soft_edges": true
+        },
+        {
+          "id": "e48ed2ef19d949e49d6e73584175013e",
+          "name": "Roterende midtplate",
+          "kind": "polygon",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            0.0,
+            0.0,
+            0.704
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            1.24,
+            1.24,
+            0.24
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": [
+            {
+              "id": "17b57246475b410789fee4fdfbda7fd2",
+              "name": "Rotasjon midten",
+              "kind": "spin",
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "minimum": -360.0,
+              "maximum": 360.0,
+              "channel": 3,
+              "fine": 0,
+              "default": 32768
+            }
+          ],
+          "sides": 16,
+          "soft_edges": true
+        },
+        {
+          "id": "e41f4460e62040ae92d8f51d9cd3054d",
+          "name": "Midtlinse 1",
+          "kind": "polygon",
+          "parent": "e48ed2ef19d949e49d6e73584175013e",
+          "position": [
+            0.217,
+            0.217,
+            0.16
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.36,
+            0.36,
+            0.03
+          ],
+          "color": "#ac55ff",
+          "optical": true,
+          "motions": [],
+          "sides": 10,
+          "light_group": "center",
+          "soft_edges": true
+        },
+        {
+          "id": "85be0940451f483dafdf63d394a17653",
+          "name": "Midtlinse 2",
+          "kind": "polygon",
+          "parent": "e48ed2ef19d949e49d6e73584175013e",
+          "position": [
+            -0.217,
+            0.217,
+            0.16
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.36,
+            0.36,
+            0.03
+          ],
+          "color": "#ac55ff",
+          "optical": true,
+          "motions": [],
+          "sides": 10,
+          "light_group": "center",
+          "soft_edges": true
+        },
+        {
+          "id": "4598bbcc7fda4eb2aae61725b31d1bff",
+          "name": "Midtlinse 3",
+          "kind": "polygon",
+          "parent": "e48ed2ef19d949e49d6e73584175013e",
+          "position": [
+            -0.217,
+            -0.217,
+            0.16
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.36,
+            0.36,
+            0.03
+          ],
+          "color": "#ac55ff",
+          "optical": true,
+          "motions": [],
+          "sides": 10,
+          "light_group": "center",
+          "soft_edges": true
+        },
+        {
+          "id": "af1c27d282ac408b8d0cac66a34bfb4e",
+          "name": "Midtlinse 4",
+          "kind": "polygon",
+          "parent": "e48ed2ef19d949e49d6e73584175013e",
+          "position": [
+            0.217,
+            -0.217,
+            0.16
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.36,
+            0.36,
+            0.03
+          ],
+          "color": "#ac55ff",
+          "optical": true,
+          "motions": [],
+          "sides": 10,
+          "light_group": "center",
+          "soft_edges": true
+        },
+        {
+          "id": "fd407fc87c0b486485793ffa4abe01d5",
+          "name": "Sidemotor 1",
+          "kind": "group",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            0.8244561844027856,
+            0.4759999999999998,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            -60.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08000000000000002,
+            0.08000000000000002,
+            0.08000000000000002
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": [
+            {
+              "id": "0c22d990e4584aa39265b43d5556f9f3",
+              "name": "Sidemotor 1",
+              "kind": "rotate",
+              "axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "minimum": -80.0,
+              "maximum": 80.0,
+              "channel": 4,
+              "fine": 0,
+              "default": 32768
+            }
+          ]
+        },
+        {
+          "id": "d4217f8b76044182a8c621f05cb0894d",
+          "name": "Halvsirkel 1",
+          "kind": "semicircle",
+          "parent": "fd407fc87c0b486485793ffa4abe01d5",
+          "position": [
+            0.0,
+            0.336,
+            -0.1
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.7280000000000001,
+            0.36400000000000005,
+            0.672
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "02f4feb7271a41c3826c959b43a4e774",
+          "name": "Sidelinse 1",
+          "kind": "polygon",
+          "parent": "fd407fc87c0b486485793ffa4abe01d5",
+          "position": [
+            0.0,
+            0.352,
+            0.146
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.448,
+            0.448,
+            0.03
+          ],
+          "color": "#21c9ff",
+          "optical": true,
+          "motions": [],
+          "sides": 12,
+          "light_group": "outer",
+          "soft_edges": true
+        },
+        {
+          "id": "215fad3be7e5466fa78bb35fc4419d38",
+          "name": "Fast sidelys 1",
+          "kind": "group",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            5.829318763941402e-17,
+            0.952,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08000000000000002,
+            0.08000000000000002,
+            0.08000000000000002
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "98e4753d974f4f34a55eb20d222a66be",
+          "name": "Halvsirkel 2",
+          "kind": "semicircle",
+          "parent": "215fad3be7e5466fa78bb35fc4419d38",
+          "position": [
+            0.0,
+            0.336,
+            -0.1
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.7280000000000001,
+            0.36400000000000005,
+            0.672
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "0e27405f57c146ffb33f152181a54eee",
+          "name": "Sidelinse 2",
+          "kind": "polygon",
+          "parent": "215fad3be7e5466fa78bb35fc4419d38",
+          "position": [
+            0.0,
+            0.352,
+            0.146
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.448,
+            0.448,
+            0.03
+          ],
+          "color": "#21c9ff",
+          "optical": true,
+          "motions": [],
+          "sides": 12,
+          "light_group": "outer",
+          "soft_edges": true
+        },
+        {
+          "id": "5bf1a345d08249bab19a808e3be12b61",
+          "name": "Sidemotor 2",
+          "kind": "group",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            -0.8244561844027856,
+            0.4759999999999998,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            60.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08000000000000002,
+            0.08000000000000002,
+            0.08000000000000002
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": [
+            {
+              "id": "d9573c8b2dbe4ad6914191423647c23b",
+              "name": "Sidemotor 2",
+              "kind": "rotate",
+              "axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "minimum": -80.0,
+              "maximum": 80.0,
+              "channel": 5,
+              "fine": 0,
+              "default": 32768
+            }
+          ]
+        },
+        {
+          "id": "07a09e2a86c6455ebf8ab2447c0a7a08",
+          "name": "Halvsirkel 3",
+          "kind": "semicircle",
+          "parent": "5bf1a345d08249bab19a808e3be12b61",
+          "position": [
+            0.0,
+            0.336,
+            -0.1
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.7280000000000001,
+            0.36400000000000005,
+            0.672
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "70714b7235de4adfbdf31fd400827468",
+          "name": "Sidelinse 3",
+          "kind": "polygon",
+          "parent": "5bf1a345d08249bab19a808e3be12b61",
+          "position": [
+            0.0,
+            0.352,
+            0.146
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.448,
+            0.448,
+            0.03
+          ],
+          "color": "#21c9ff",
+          "optical": true,
+          "motions": [],
+          "sides": 12,
+          "light_group": "outer",
+          "soft_edges": true
+        },
+        {
+          "id": "3e2611dc911042609023b1c31b55b8f5",
+          "name": "Fast sidelys 2",
+          "kind": "group",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            -0.8244561844027856,
+            -0.4760000000000001,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            120.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08000000000000002,
+            0.08000000000000002,
+            0.08000000000000002
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "af2aa3a80f1442c6b801d20d3f02dc02",
+          "name": "Halvsirkel 4",
+          "kind": "semicircle",
+          "parent": "3e2611dc911042609023b1c31b55b8f5",
+          "position": [
+            0.0,
+            0.336,
+            -0.1
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.7280000000000001,
+            0.36400000000000005,
+            0.672
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "50388f50b8f44f068062335799c2c0ba",
+          "name": "Sidelinse 4",
+          "kind": "polygon",
+          "parent": "3e2611dc911042609023b1c31b55b8f5",
+          "position": [
+            0.0,
+            0.352,
+            0.146
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.448,
+            0.448,
+            0.03
+          ],
+          "color": "#21c9ff",
+          "optical": true,
+          "motions": [],
+          "sides": 12,
+          "light_group": "outer",
+          "soft_edges": true
+        },
+        {
+          "id": "5830de315d1d4bdd8748f650e8108e4a",
+          "name": "Sidemotor 3",
+          "kind": "group",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            -1.7487956291824202e-16,
+            -0.952,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            180.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08000000000000002,
+            0.08000000000000002,
+            0.08000000000000002
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": [
+            {
+              "id": "f95f88bc6d2042d084555f726e67a3a2",
+              "name": "Sidemotor 3",
+              "kind": "rotate",
+              "axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "minimum": -80.0,
+              "maximum": 80.0,
+              "channel": 6,
+              "fine": 0,
+              "default": 32768
+            }
+          ]
+        },
+        {
+          "id": "e267f64f7767456d8df695e06c3082f6",
+          "name": "Halvsirkel 5",
+          "kind": "semicircle",
+          "parent": "5830de315d1d4bdd8748f650e8108e4a",
+          "position": [
+            0.0,
+            0.336,
+            -0.1
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.7280000000000001,
+            0.36400000000000005,
+            0.672
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "1788e75150a44a669c0848ba7b6b19b4",
+          "name": "Sidelinse 5",
+          "kind": "polygon",
+          "parent": "5830de315d1d4bdd8748f650e8108e4a",
+          "position": [
+            0.0,
+            0.352,
+            0.146
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.448,
+            0.448,
+            0.03
+          ],
+          "color": "#21c9ff",
+          "optical": true,
+          "motions": [],
+          "sides": 12,
+          "light_group": "outer",
+          "soft_edges": true
+        },
+        {
+          "id": "09bacb3ba01b4d7daad65b16f0d56b97",
+          "name": "Fast sidelys 3",
+          "kind": "group",
+          "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+          "position": [
+            0.8244561844027853,
+            -0.47600000000000037,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            240.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.08000000000000002,
+            0.08000000000000002,
+            0.08000000000000002
+          ],
+          "color": "#25272b",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "b11898ff749b42a2a7eed4c8c7ecc646",
+          "name": "Halvsirkel 6",
+          "kind": "semicircle",
+          "parent": "09bacb3ba01b4d7daad65b16f0d56b97",
+          "position": [
+            0.0,
+            0.336,
+            -0.1
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.728,
+            0.364,
+            0.672
+          ],
+          "color": "#393b40",
+          "optical": false,
+          "motions": []
+        },
+        {
+          "id": "b51dea6e910946adbfc25ec9f8e1c244",
+          "name": "Sidelinse 6",
+          "kind": "polygon",
+          "parent": "09bacb3ba01b4d7daad65b16f0d56b97",
+          "position": [
+            0.0,
+            0.352,
+            0.146
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.448,
+            0.448,
+            0.03
+          ],
+          "color": "#21c9ff",
+          "optical": true,
+          "motions": [],
+          "sides": 12,
+          "light_group": "outer",
+          "soft_edges": true
+        }
+      ],
+      "light_groups": [
+        {
+          "id": "center",
+          "name": "Midtlys RGBW",
+          "channels": {
+            "dimmer": 7,
+            "red": 9,
+            "green": 10,
+            "blue": 11,
+            "white": 12
+          },
+          "defaults": {
+            "dimmer": 255,
+            "red": 145,
+            "green": 12,
+            "blue": 255,
+            "white": 0
+          }
+        },
+        {
+          "id": "outer",
+          "name": "Sidelys RGBW",
+          "channels": {
+            "dimmer": 7,
+            "red": 13,
+            "green": 14,
+            "blue": 15,
+            "white": 16
+          },
+          "defaults": {
+            "dimmer": 255,
+            "red": 0,
+            "green": 190,
+            "blue": 255,
+            "white": 0
+          }
+        }
+      ]
+    },
+    "Standard": {
+      "id": "74e5b7f319604645966ef298d279fcc4",
+      "name": "Standard movinghead",
+      "shape": "spot",
+      "width": 100,
+      "length": 100,
+      "universe": 0,
+      "start": 1,
+      "channels": {
+        "pan": 1,
+        "pan_fine": 2,
+        "tilt": 3,
+        "tilt_fine": 4,
+        "dimmer": 0,
+        "red": 0,
+        "green": 0,
+        "blue": 0
+      },
+      "pan": {
+        "travel": 540,
+        "offset": 0,
+        "invert": false
+      },
+      "tilt": {
+        "travel": 270,
+        "offset": 270,
+        "invert": false
       }
     }
   }

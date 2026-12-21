@@ -8,11 +8,15 @@ from PySide6.QtCore import Qt
 from core import EFFECT_KEYS, effect_compatible, effect_channel_allowed, channel_name, rgb_groups, rgb_global_dimmer, RGB_ROLES
 from storage import wled_key
 from ui.wheel_colors import resolve_wheel
+from ui.simulator_visual import CardModel
+from strobe_preview import (strobe_links, evaluate_strobes, effective_color_state,
+                            MAX_PREVIEW_HZ, FAST_PREVIEW_HZ, PULSE_SECONDS, StrobeClock, card_light_state)
+from ui.polish import dmx_glow
 from wled_preview import WLED_PREVIEW_FPS
 import theme
 
 
-def dmx_visual_state(controller,index,fixture,model):
+def dmx_visual_state(controller,index,fixture,model,now=None,strobe_clock=None):
     frame=controller.frames.get(fixture['universe'],bytes(512))
     start=fixture['address']-1
     values=tuple(frame[start+j] if 0<=start+j<len(frame) else 0 for j in range(len(model)))
@@ -26,22 +30,9 @@ def dmx_visual_state(controller,index,fixture,model):
     wheel=value('Fargehjul')
     wheel_rgb,wheel_label=resolve_wheel(model[roles['Fargehjul']],wheel) if wheel is not None else (None,None)
     global_dim=rgb_global_dimmer(model)
-    dim=values[global_dim] if global_dim is not None else None
-    zones=[];group_levels=[]
-    for group in rgb_groups(model):
-        channels=group['channels']
-        def component(role):return values[channels[role]] if role in channels else 0
-        white=component('Hvit')
-        colors=tuple(min(255,component(role)+white) for role in RGB_ROLES)
-        local=component('Dimmer')/255 if 'Dimmer' in channels else 1.
-        scale=local*(dim/255 if dim is not None else 1.)
-        rgb=tuple(round(v*scale) for v in colors)
-        zones.append((group['name'],rgb))
-        group_levels.append(scale if 'Dimmer' in channels or dim is not None else max(colors)/255)
-    # Preserve a representative color for the original moving-head preview;
-    # the color strip and card glow display all individual groups separately.
-    rgb=tuple(round(sum(c[j] for _,c in zones)/len(zones)) for j in range(3)) if zones else None
-    brightness=max(group_levels) if group_levels else dim/255 if dim is not None else None
+    now=monotonic() if now is None else now
+    gates,strobe_rows=evaluate_strobes(model,values,now,getattr(theme,'UI_ANIMATIONS',True),strobe_clock)
+    light_state=effective_color_state(model,values,rgb_groups(model),global_dim,gates)
     active=controller.sequence_takeover
     states=active['states'] if active is not None else controller.states
     st=dict(states.get(index,{}))
@@ -81,9 +72,19 @@ def dmx_visual_state(controller,index,fixture,model):
             if indices:
                 j=indices[0]
                 tracks.append((kind,str(effect.get('name') or 'Egendefinert'),j,channel_name(model[j]),values[j]))
-    return dict(pan=axis('Pan'),tilt=axis('Tilt'),brightness=brightness,rgb=rgb,rgb_zones=tuple(zones),
+    return dict(pan=axis('Pan'),tilt=axis('Tilt'),**light_state,strobe_gates=gates,strobe_rows=strobe_rows,
                 wheel=wheel,wheel_rgb=wheel_rgb,wheel_label=wheel_label,has_dimmer='Dimmer' in roles,gate=any(k in roles for k in ('Shutter','Strobe')),
                 source='TAKEOVER' if active is not None else 'FLASH' if flash else 'DMX',tracks=tuple(tracks))
+
+
+def update_dmx_card_glow(card,view,renderer=None):
+    """Draw the border using the same sampled gate as the optical preview."""
+    if view is None:return
+    groups=renderer.group_lenses if renderer is not None and renderer.groups else None
+    light=card_light_state(view,groups)
+    zones=light['rgb_zones']
+    if len(zones)>1:card.set_light_palette(tuple(rgb for _,rgb in zones))
+    else:card.set_light_glow(dmx_glow(light))
 
 
 def wled_visual_state(controller,device,info):
@@ -184,24 +185,55 @@ class PositionPlot(W.QWidget):
 
 class FixtureVisual(W.QWidget):
     clicked=C.Signal()
+    output_changed=C.Signal()
     def __init__(self,parent,controller,index,fixture,model):
         super().__init__(parent);self.controller=controller;self.index=index;self.fixture=fixture;self.model=model
-        self.moving=any(c['role'] in ('Pan','Tilt') for c in model)
+        self.model_renderer=None
+        visuals=getattr(controller,'data',{}).get('model_visuals',{})
+        profile=visuals.get(fixture.get('model')) if isinstance(visuals,dict) else None
+        if profile is not None:
+            try:self.model_renderer=CardModel(profile,len(model))
+            except (ValueError,TypeError,KeyError,OverflowError):pass
+        self.moving=self.model_renderer is not None or any(c['role'] in ('Pan','Tilt') for c in model)
+        self.base_top=120 if self.model_renderer else 79 if self.moving else 37
         self.lanes=tuple(role for role in ('Pan','Tilt') if any(c['role']==role for c in model))
         if any(c['role'] not in ('Pan','Tilt') and effect_channel_allowed(c,'Bevegelse') for c in model):
             self.lanes+=('Bevegelse',)
         self.lanes+=('Lys',)
         self.rgb_band=20 if len(rgb_groups(model))>1 else 0
-        self.setFixedHeight((79 if self.moving else 37)+self.rgb_band+5+24*len(self.lanes))
+        self.strobe_count=sum(len(targets) for _,targets,_ in strobe_links(model))
+        self.strobe_band=24*min(8,self.strobe_count)+(20 if self.strobe_count>8 else 0)
+        self.setFixedHeight(self.base_top+self.rgb_band+self.strobe_band+5+24*len(self.lanes))
         self.setMinimumWidth(0);self.setSizePolicy(W.QSizePolicy.Policy.Expanding,W.QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor);self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.sampled=None;self.history={};self.last_sample=0.
+        self.sampled=None;self.history={};self.last_sample=0.;self.strobe_clock=StrobeClock()
+        self.fast_preview=False
+        self._fast_preview_dialog=None
+        self.strobe_timer=C.QTimer(self)
+        self.strobe_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.strobe_timer.setInterval(16)
+        self.strobe_timer.timeout.connect(self.sample)
         self.setAccessibleName('DMX-forhåndsvisning. Åpne armaturinnstillinger med knappen nedenfor.')
         self.sample()
     def sample(self):
-        view=dmx_visual_state(self.controller,self.index,self.fixture,self.model)
+        if self.fast_preview and not getattr(theme,'UI_ANIMATIONS',True):
+            self.set_fast_preview(False);return
         now=monotonic()
+        view=dmx_visual_state(self.controller,self.index,self.fixture,self.model,now,self.strobe_clock)
+        # Short pulses need a fast sampling clock even when the period is long.
+        # Only visible cards with active, illuminated strobes run this timer.
+        animate=getattr(theme,'UI_ANIMATIONS',True)
+        pulsing=animate and self.isVisible() and any(
+            row['hz'] is not None and row['level']>0 for row in view['strobe_rows'])
+        if pulsing:
+            if not self.strobe_timer.isActive():self.strobe_timer.start()
+        elif self.strobe_timer.isActive():self.strobe_timer.stop()
         active=set();changed=False
+        gate_changed=self.sampled is None or view['strobe_gates']!=self.sampled['strobe_gates']
+        interval=.015 if self.fast_preview else .09
+        if self.model_renderer is not None and (self.model_renderer.last is None or gate_changed or now-self.model_renderer.last>=interval):
+            frame=bytes(self.controller.frames.get(self.fixture['universe'],bytes(512))).ljust(512,b'\x00')
+            changed=self.model_renderer.sample(frame,self.fixture['address'],view,now)
         if now-self.last_sample>.4 and self.history:self.history.clear();changed=True
         for kind,name,j,channel,value in view['tracks']:
             ident=(kind,name,j,view['source'])
@@ -215,11 +247,100 @@ class FixtureVisual(W.QWidget):
             self.sampled=view;changed=True
             descriptions=['Utgående DMX (ikke fysisk sensor eller optisk måling).',
                           'Pan/tilt er DMX-verdier, ikke kalibrerte grader.',
-                          'Fargehjul bruker modellens fargekart eller gjenkjente fargenavn. Shutter/strobe simuleres ikke.']
+                          'Importert 3D følger modellens relative DMX-mapping.' if self.model_renderer else 'Standard DMX-skisse.',
+                          'Fargehjul bruker modellens fargekart eller gjenkjente fargenavn. Shutter simuleres ikke.',
+                          f'Knyttet Strobe: ca. {PULSE_SECONDS*1000:g} ms lys per puls, opptil {self.strobe_clock.max_hz:g} Hz; DMX endres ikke.',
+                          'Høyreklikk på forhåndsvisningen for å endre strobefart.' if self.strobe_count else 'Ingen strobe-kobling.']
+            descriptions.extend(f'Dimmer {r["dimmer"]+1}: '+(f'Strobe {r["hz"]:.1f} Hz (visning opptil {min(r["hz"],self.strobe_clock.max_hz):g} Hz)' if r['hz'] is not None else 'Ingen strobe') for r in view['strobe_rows'])
             descriptions.extend(f'{name}: #{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}' for name,rgb in view['rgb_zones'])
             descriptions.extend(f'{kind}: {name} · {channel} (utgående DMX)' for kind,name,_,channel,_ in view['tracks'])
             self.setToolTip('<p>'+'<br>'.join(escape(x) for x in descriptions)+'</p>')
-        if changed:self.update()
+        if changed:
+            self.update()
+            self.output_changed.emit()
+    def set_fast_preview(self,enabled):
+        self.fast_preview=bool(enabled and self.strobe_count and getattr(theme,'UI_ANIMATIONS',True))
+        self.strobe_clock=StrobeClock(FAST_PREVIEW_HZ if self.fast_preview else MAX_PREVIEW_HZ)
+        self.sampled=None
+        self.sample()
+    def _popup_owner(self):
+        # Armaturkortene kan være innebygd i QGraphicsProxyWidget. Ikke
+        # opprett et dialogvindu som barn av et slikt kort. Bruk hovedvinduet.
+        if isinstance(self.controller,W.QWidget):
+            root=self.controller.window()
+            if root.graphicsProxyWidget() is None:return root
+        root=self.window()
+        if root.graphicsProxyWidget() is None:return root
+        return None
+    def _finish_fast_preview_dialog(self,result):
+        self._fast_preview_dialog=None
+        if result==W.QDialog.DialogCode.Accepted and self.isVisible():
+            self.set_fast_preview(True)
+    def _ask_fast_preview(self):
+        if not self.isVisible() or not getattr(theme,'UI_ANIMATIONS',True):return
+        if self._fast_preview_dialog is not None:
+            self._fast_preview_dialog.raise_()
+            self._fast_preview_dialog.activateWindow()
+            return
+        dialog=W.QDialog(self._popup_owner())
+        dialog.setObjectName('elcFastStrobeDialog')
+        dialog.setWindowTitle('Rask strobevisning')
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setMinimumWidth(400)
+        # Lokale farger sikrer kontrast selv når kortet har et eget tema.
+        dialog.setStyleSheet(
+            f'QDialog#elcFastStrobeDialog {{ background:{theme.DIALOG}; color:{theme.TEXT}; }}'
+            f'QLabel {{ color:{theme.TEXT}; background:transparent; }}'
+            f'QPushButton {{ color:{theme.TEXT}; background:{theme.BUTTON}; border:1px solid {theme.BUTTON_BORDER};'
+            'border-radius:6px; padding:7px 13px; }'
+            f'QPushButton:hover {{ background:{theme.BUTTON_HOVER}; }}'
+            f'QPushButton:focus {{ border:1px solid {theme.ACCENT}; }}'
+        )
+        layout=W.QVBoxLayout(dialog)
+        layout.setContentsMargins(20,18,20,18);layout.setSpacing(12)
+        title=W.QLabel(f'Rask strobevisning · opptil {FAST_PREVIEW_HZ:g} Hz',dialog)
+        title.setStyleSheet(f'font-weight:600;color:{theme.TEXT};')
+        layout.addWidget(title)
+        message=W.QLabel('Hurtige blink kan utløse anfall hos lysfølsomme personer. '
+                         'Aktiver rask visning midlertidig på dette armaturkortet?',dialog)
+        message.setWordWrap(True);message.setMinimumWidth(350)
+        layout.addWidget(message)
+        buttons=W.QDialogButtonBox(dialog)
+        cancel=buttons.addButton('Avbryt',W.QDialogButtonBox.ButtonRole.RejectRole)
+        activate=buttons.addButton('Aktiver',W.QDialogButtonBox.ButtonRole.AcceptRole)
+        cancel.setAutoDefault(True);cancel.setDefault(True);activate.setAutoDefault(False)
+        buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        self._fast_preview_dialog=dialog
+        dialog.finished.connect(self._finish_fast_preview_dialog)
+        self.destroyed.connect(dialog.reject)
+        # open() er asynkron: ingen ekstra blokkert exec()-løkke i grafikkortet.
+        dialog.open()
+        cancel.setFocus(Qt.FocusReason.OtherFocusReason)
+    def contextMenuEvent(self,event):
+        if not self.strobe_count:
+            super().contextMenuEvent(event);return
+        menu=W.QMenu(self._popup_owner())
+        fast=menu.addAction(f'Rask strobevisning (opptil {FAST_PREVIEW_HZ:g} Hz)')
+        fast.setCheckable(True);fast.setChecked(self.fast_preview)
+        fast.setEnabled(self.fast_preview or getattr(theme,'UI_ANIMATIONS',True))
+        selected=menu.exec(event.globalPos())
+        if selected is fast:
+            if self.fast_preview:self.set_fast_preview(False)
+            else:self._ask_fast_preview()
+        menu.deleteLater()
+        event.accept()
+    def showEvent(self,event):
+        super().showEvent(event)
+        if hasattr(self,'strobe_timer'):self.sample()
+    def hideEvent(self,event):
+        dialog=getattr(self,'_fast_preview_dialog',None)
+        if dialog is not None:dialog.reject()
+        if getattr(self,'fast_preview',False):self.set_fast_preview(False)
+        if hasattr(self,'strobe_timer'):
+            self.strobe_timer.stop()
+            self.strobe_clock=StrobeClock()
+        super().hideEvent(event)
     def mousePressEvent(self,event):
         # Accept the press so QGraphicsProxyWidget also delivers the release
         # when free placement is enabled.
@@ -240,48 +361,55 @@ class FixtureVisual(W.QWidget):
         p=G.QPainter(self);p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
         r=C.QRectF(self.rect()).adjusted(.5,.5,-.5,-.5);p.setPen(G.QPen(G.QColor(theme.BORDER),1));p.setBrush(G.QColor(theme.CANVAS));p.drawRoundedRect(r,8,8)
         width=self.width();height=self.height()
-        base_top=79 if self.moving else 37
-        top=base_top+self.rgb_band
+        base_top=self.base_top
+        top=base_top+self.rgb_band+self.strobe_band
         sourcecolor=theme.DANGER_SOFT if v['source']=='TAKEOVER' else theme.WARNING_TEXT if v['source']=='FLASH' else theme.MUTED
         wheel=v.get('wheel_rgb')
-        accent=G.QColor(*wheel) if wheel is not None else G.QColor(*v['rgb']) if v['rgb'] else G.QColor(theme.MUTED if v['wheel'] is not None else theme.ACCENT)
+        visual_rgb=v.get('visual_rgb',v['rgb'])
+        accent=G.QColor(*wheel) if wheel is not None else G.QColor(*visual_rgb) if visual_rgb is not None else G.QColor(theme.MUTED if v['wheel'] is not None else theme.ACCENT)
         # A mapped wheel color without a dimmer is shown at illustrative
-        # intensity. The label still says dimmer unknown: shutter is not simulated.
-        light=v['brightness'] if v['brightness'] is not None else 1. if wheel is not None else 0.
+        # intensity. Keep the actual DMX level text steady while only the
+        # optical region and card glow use the same sampled pulse.
+        level=v['brightness'] if v['brightness'] is not None else 1. if wheel is not None else 0.
+        visual_brightness=v.get('visual_brightness',v['brightness'])
+        light=level if visual_brightness is None else visual_brightness
         label(p,C.QRectF(8,4,width-16,13),v['source'],sourcecolor,10,True,True)
         if self.moving:
-            # Schematic projection of the two physical DMX axes. No fabricated angles.
-            center=C.QPointF(55,29);pan=(v['pan'] if v['pan'] is not None else 127.5)/255
-            tilt=(v['tilt'] if v['tilt'] is not None else 127.5)/255
-            angle=(pan-.5)*110
-            length=24+24*tilt
-            p.save();p.setClipRect(C.QRectF(1,1,width-2,base_top-1));p.translate(center);p.rotate(angle)
-            if light>0:
-                beam=G.QColor(accent);beam.setAlphaF(min(.85,.12+.7*light))
-                end=G.QColor(accent);end.setAlpha(0)
-                gradient=G.QLinearGradient(0,7,0,7+length);gradient.setColorAt(0,beam);gradient.setColorAt(1,end)
-                p.setPen(Qt.PenStyle.NoPen);p.setBrush(G.QBrush(gradient));p.drawPolygon(G.QPolygonF([C.QPointF(-6,6),C.QPointF(6,6),C.QPointF(19,7+length),C.QPointF(-19,7+length)]))
-            p.setPen(G.QPen(G.QColor(theme.MUTED),1));p.setBrush(G.QColor(theme.PANEL_ALT));p.drawRoundedRect(C.QRectF(-12,-12,24,22),5,5)
-            p.setPen(Qt.PenStyle.NoPen);p.setBrush(accent if light else G.QColor(theme.BORDER));p.drawRoundedRect(C.QRectF(-8,5,16,5),2,2);p.restore()
-            p.setPen(G.QPen(G.QColor(theme.BORDER),3));p.drawLine(C.QPointF(39,8),C.QPointF(71,8));p.drawLine(C.QPointF(55,8),C.QPointF(55,14))
+            if self.model_renderer is not None:
+                self.model_renderer.draw(p,C.QRectF(4,14,min(95.,width*.43),base_top-17))
+            else:
+                # Schematic projection of the two physical DMX axes. No fabricated angles.
+                center=C.QPointF(55,29);pan=(v['pan'] if v['pan'] is not None else 127.5)/255
+                tilt=(v['tilt'] if v['tilt'] is not None else 127.5)/255
+                angle=(pan-.5)*110
+                length=24+24*tilt
+                p.save();p.setClipRect(C.QRectF(1,1,width-2,base_top-1));p.translate(center);p.rotate(angle)
+                if light>0:
+                    beam=G.QColor(accent);beam.setAlphaF(min(.85,.12+.7*light))
+                    end=G.QColor(accent);end.setAlpha(0)
+                    gradient=G.QLinearGradient(0,7,0,7+length);gradient.setColorAt(0,beam);gradient.setColorAt(1,end)
+                    p.setPen(Qt.PenStyle.NoPen);p.setBrush(G.QBrush(gradient));p.drawPolygon(G.QPolygonF([C.QPointF(-6,6),C.QPointF(6,6),C.QPointF(19,7+length),C.QPointF(-19,7+length)]))
+                p.setPen(G.QPen(G.QColor(theme.MUTED),1));p.setBrush(G.QColor(theme.PANEL_ALT));p.drawRoundedRect(C.QRectF(-12,-12,24,22),5,5)
+                p.setPen(Qt.PenStyle.NoPen);p.setBrush(accent if light else G.QColor(theme.BORDER));p.drawRoundedRect(C.QRectF(-8,5,16,5),2,2);p.restore()
+                p.setPen(G.QPen(G.QColor(theme.BORDER),3));p.drawLine(C.QPointF(39,8),C.QPointF(71,8));p.drawLine(C.QPointF(55,8),C.QPointF(55,14))
             axes='  '.join(f'{name} {val:.1f}'.replace('.0','') for name,val in [('P',v['pan']),('T',v['tilt'])] if val is not None)
             label(p,C.QRectF(102,20,width-110,17),axes,theme.MUTED)
-            label(p,C.QRectF(102,38,width-110,17),f'{"Dimmer" if v["has_dimmer"] else "RGB-nivå"} {round(light*100)} %' if v['brightness'] is not None else 'Dimmer ukjent',theme.TEXT,12,True)
+            label(p,C.QRectF(102,38,width-110,17),f'{"Dimmer" if v["has_dimmer"] else "RGB-nivå"} {round(level*100)} %' if v['brightness'] is not None else 'Dimmer ukjent',theme.TEXT,12,True)
             if v['wheel'] is not None:color_text=f'{v.get("wheel_label") or "Fargehjul ukjent"} · DMX {v["wheel"]}'
             elif len(v['rgb_zones'])>1:color_text=f"{len(v['rgb_zones'])} RGB-grupper"
             elif v['rgb'] is not None:color_text='#%02X%02X%02X'%v['rgb']
             else:color_text='Farge ukjent'
             label(p,C.QRectF(102,55,width-110,15),color_text,theme.MUTED)
         else:
-            p.setPen(G.QPen(G.QColor(theme.BORDER),1));p.setBrush(accent if light else G.QColor(theme.PANEL));p.drawRoundedRect(C.QRectF(9,10,24,19),4,4)
-            level=f'{"Dimmer" if v["has_dimmer"] else "RGB-nivå"} {round(light*100)} %' if v['brightness'] is not None else 'Dimmer ukjent'
+            p.setPen(G.QPen(G.QColor(theme.BORDER),1));p.setBrush(G.QColor.fromRgbF(accent.redF()*light,accent.greenF()*light,accent.blueF()*light) if light and visual_rgb is None and self.strobe_band else accent if light else G.QColor(theme.PANEL));p.drawRoundedRect(C.QRectF(9,10,24,19),4,4)
+            level_text=f'{"Dimmer" if v["has_dimmer"] else "RGB-nivå"} {round(level*100)} %' if v['brightness'] is not None else 'Dimmer ukjent'
             if v['wheel'] is not None:
-                label(p,C.QRectF(42,4,width-115,12),level,theme.MUTED,10)
+                label(p,C.QRectF(42,4,width-115,12),level_text,theme.MUTED,10)
                 label(p,C.QRectF(42,17,width-52,19),f'{v.get("wheel_label") or "Fargehjul ukjent"} · DMX {v["wheel"]}',theme.TEXT,12,True)
             else:
-                label(p,C.QRectF(42,15,width-52,19),level if v['brightness'] is not None else 'DMX-utgang',theme.TEXT,13,True)
+                label(p,C.QRectF(42,15,width-52,19),level_text if v['brightness'] is not None else 'DMX-utgang',theme.TEXT,13,True)
         if self.rgb_band:
-            zones=v['rgb_zones']
+            zones=v.get('visual_rgb_zones',v['rgb_zones'])
             if zones:
                 # Distinct cells even if the average of the colors is gray.
                 area=max(1.,width-20.);step=area/len(zones)
@@ -290,6 +418,21 @@ class FixtureVisual(W.QWidget):
                 for i,(_,rgb) in enumerate(zones):
                     p.setBrush(G.QColor(*rgb))
                     p.drawRoundedRect(C.QRectF(10+i*step,base_top+1,max(.2,step-gap),14),2,2)
+        if self.strobe_band:
+            row_y=base_top+self.rgb_band
+            for i,row in enumerate(v['strobe_rows'][:8]):
+                y=row_y+i*24
+                value=row['visual_level']
+                p.setPen(G.QPen(G.QColor(theme.BORDER),1))
+                p.setBrush(G.QColor(value,value,value) if value else G.QColor(theme.PANEL))
+                p.drawRoundedRect(C.QRectF(9,y+6,17,12),3,3)
+                d=row['dimmer'];name=channel_name(self.model[d])
+                label(p,C.QRectF(32,y+3,max(1,width*.51-32),18),f'{name} · K{d+1}',theme.TEXT,10,True)
+                status=f'Strobe {row["hz"]:.1f} Hz' if row['hz'] is not None else 'Fast lys'
+                if row['hz'] is not None and row['hz']>self.strobe_clock.max_hz:status+='*'
+                label(p,C.QRectF(width*.51,y+3,max(1,width*.49-9),18),status,theme.MUTED,10,right=True)
+            if self.strobe_count>8:
+                label(p,C.QRectF(9,row_y+8*24,width-18,18),f'+ {self.strobe_count-8} dimmere',theme.MUTED,10)
         p.setPen(G.QPen(G.QColor(theme.BORDER),1));p.drawLine(C.QPointF(7,top),C.QPointF(width-7,top))
         for n,kind in enumerate(self.lanes):
             y=top+4+n*24

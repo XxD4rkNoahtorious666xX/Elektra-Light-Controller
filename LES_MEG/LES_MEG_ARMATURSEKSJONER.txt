@@ -1,0 +1,24 @@
+ELC+ – KANALSTYRING MED TYDELIGE ARMATURSEKSJONER
+================================================
+
+Rettelsesoppdatering til ELC_PySide6_Kanalstyring_Opprustet.
+Pakk ut filen i ELC+-prosjektets rot. Erstatt channel_control_state.py
+og ui/channel_control.py; behold ui/ og tests/. Ta sikkerhetskopi først.
+
+- Et tydelig, helbreddes kort-hode per armatur, med separat fargekant.
+- Armaturens navn, modell, univers, DMX-adresseområde og kanalantall vises.
+- Antall manuelle overstyringer vises på armaturhodet når det er aktuelt.
+- Kanalene ligger under sitt armatur i lokal kanalrekkefølge.
+- Søk, universfilter, armaturfilter, kun manuelle kanaler, fader og
+  eksakt verdi, frigi kanal/armatur/alle og Takeover-låsen beholdes.
+- Ved filtrering beholdes korrekt fullt DMX-adresseområde. Armaturer
+  uten synlige kanaler skjules. Overskriftene er ikke DMX-kanaler.
+- Ingen endringer i DMX-, strobe- eller 3D-modell-logikken.
+
+Tester:
+  python tests/test_channel_control.py
+  python tests/test_channel_control_ui.py  (krever PySide6)
+
+7 automatiserte headless tester består, inkludert gruppering,
+filtrering og armaturer med overlappende adresser.
+Windows/Qt-grensesnittet er ikke kjørt her.

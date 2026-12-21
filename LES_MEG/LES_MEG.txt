@@ -1,18 +1,54 @@
-ELC+ – færre tilkoblingsvarsler i spilleren
+ELC+ — STROBE KOBLET TIL DIMMER
+===============================
 
-Avslutt ELC+, pakk ut ZIP i prosjektmappen ved siden av main.py og start
-programmet igjen. Kun engine.py må byttes for vanlig bruk.
-Ingen endringer i WLED-styring, MAC-sjekk, UI-farger eller prosjektdata.
+Oppdatering basert på ELC+ PySide6 og forrige 3D-modellimport. Pakken
+inkluderer også filene som ble lagt til for importerte .elcmodel-modeller.
 
-Tilkoblingsfeil, venting på lystilstand og MAC-avvik vises ikke som
-gjentatte Enhetsvarsel i spilleren ved scene, makro, flash, sekvens
-eller gjenoppretting av oppsett. Status på armaturkort og tilkoblingsside
-beholdes. Manglende/slettede armaturer, modell- og segmentendringer,
-og varsler om ulagrende data beholdes fordi de er noe annet enn
-tilkoblingsstatus. Ekstern API-diagnostikk for flash er uendret.
-Hvis ingen Flash-mål er tilgjengelige, står dette fortsatt i spilleren.
+INSTALLASJON
+- Ta sikkerhetskopi av ELC+-prosjektmappen.
+- Kopier alle filene til roten av ELC+ med undermappene intakte.
+- Ikke slett data.json, scener, makroer eller andre eksisterende filer.
+- Start ELC+ på vanlig måte, eller bygg programmet på nytt.
 
-Har du endret engine.py selv, kan du heller gjennomgå
-quiet_wled.patch og kjøre git apply --check quiet_wled.patch
-før git apply quiet_wled.patch. Testfilen er oppdatert til den nye
-visningsregelen; testene bruker simulert WLED/DMX.
+OPPSETT
+1. Åpne ELC+ i Dev-mode.
+2. Gå til Armaturmodeller og rediger en armaturmodell.
+3. Velg typen Strobe på strobekanalen.
+4. Under Strobe-visualisering:
+   - Knytt til ønsket Dimmer-kanal eller Alle dimmere.
+   - Sett aktivt DMX-område etter armaturens DMX-tabell.
+   - Oppgi Hz ved start og slutt av området.
+5. Lagre modellen og åpne Lysstyring.
+
+Eksempel (IKKE en DMX-tabell for en bestemt lampe):
+    Dimmer: kanal 1
+    Strobe: kanal 2
+    Aktive DMX-verdier: 16–255
+    Fra 1 Hz til 20 Hz
+Når dimmeren er 0, er lyset mørkt uavhengig av stroben. Utenfor det
+konfigurerte strobeområdet vises kontinuerlig lys. Faktiske DMX-verdier
+og blinkefrekvenser avhenger av armaturens DMX-tabell. Fart kan også
+konfigureres i motsatt retning ved å bytte de to Hz-verdiene.
+
+VISUALISERING
+- Armaturkortet viser en egen liten indikator for hver koblet dimmer
+  (opptil åtte rader, pluss antall resterende) og beregnet strobe-Hz.
+- RGB-grupper og linsen i importerte 3D-modeller følger koblingen.
+  Modeller med kun én samlet optisk farge bruker representativ RGB.
+- Dimmerens faktiske DMX-verdi og den utsendte DMX-rammen er uendret.
+- Blinkingen i forhåndsvisningen er begrenset til omtrent 2 Hz per
+  Strobe-kobling. Stjerne ved Hz betyr at visningen er nedskalert.
+  Ingen blinking i selve kortbakgrunnen. Når UI-animasjoner er deaktivert,
+  vises stabilt lys og beregnet Hz.
+- Bare én Strobe-kobling per dimmer. Koblingen følger med ved omorganisering
+  av DMX-kanalene. Dette er en modellinnstilling, ikke en sceneinnstilling.
+- Aktive verdier utenfor det oppgitte området behandles som kontinuerlig lys;
+  den fysiske lampen kan ha flere funksjoner (shutter, random-strobe osv.),
+  disse modelleres ikke her.
+
+TESTER
+  python tests/test_strobe_preview.py
+  python tests/test_strobe_ui.py   (krever installert PySide6)
+9 automatiserte tester for modell/DMX/visningslogikk bestått. Python-
+syntaks er kontrollert. Qt/Windows-visningen og den ferdige .exe-filen
+er ikke kjørt i dette miljøet.

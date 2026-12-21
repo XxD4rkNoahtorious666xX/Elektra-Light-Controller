@@ -6,7 +6,7 @@ from ui.widgets import messagebox, colorchooser, filedialog
 from PySide6 import QtCore as C, QtWidgets as W
 from PySide6.QtCore import Qt
 from ui.free_layout import FreeLayoutView, control_layout, LIMIT
-from ui.live_preview import FixtureVisual, WLEDVisual, PositionPlot, dmx_visual_state
+from ui.live_preview import FixtureVisual, WLEDVisual, PositionPlot, dmx_visual_state, update_dmx_card_glow
 from ui.polish import FixtureGlowCard, FlashButton, dmx_glow, wled_glow, wled_live_palette
 from ui.modern import icon
 from ui.wheel_colors import resolve_wheel, wheel_palette
@@ -107,7 +107,7 @@ class _CardDragHandle(q.Label):
 class ControlPages:
     def control_page_signature(self):
         return (self.dev_mode,self.data['fixtures'],self.data['models'],
-                self.data.get('model_groups',{}),self.data.get('wled_devices',[]),
+                self.data.get('model_groups',{}),self.data.get('model_visuals',{}),self.data.get('wled_devices',[]),
                 self.data.get('effects',{}),control_fixture_order(self.data),
                 control_layout(self.data,control_fixture_order(self.data)))
 
@@ -667,6 +667,14 @@ class ControlPages:
             widget=FixtureVisual(host,self,i,f,model);widget._host=host
             widget.clicked.connect(lambda:self.open_fixture_inspector(fixture_key));self.visual_host(parent,widget)
             self.previews[i]=(widget,status)
+            # Both the 16-ms strobe timer and the regular DMX update publish
+            # one shared sampled state. Never compute another strobe phase
+            # for the outer card.
+            def update_glow():
+                if q._valid(parent) and q._valid(widget):
+                    update_dmx_card_glow(parent,widget.sampled,widget.model_renderer)
+            widget.output_changed.connect(update_glow)
+            update_glow()
         if not inspector:
             # Cards are read-only; all controls are created only when the
             # selected armature's settings panel opens.
@@ -894,12 +902,14 @@ class ControlPages:
                 cache['pattern']=text
             if q._valid(canvas):
                 canvas.sample()
-                view=canvas.sampled
-            else:
-                f=self.data['fixtures'][i]
-                view=dmx_visual_state(self,i,f,self.data['models'][f['model']])
-            card=self.control_cards.get('dmx:'+self.data['fixtures'][i]['id'])
+                # The preview publishes its synchronized glow.
+                continue
+            f=self.data['fixtures'][i]
+            view=dmx_visual_state(self,i,f,self.data['models'][f['model']])
+            card=self.control_cards.get('dmx:'+f['id'])
             if q._valid(card) and view is not None:
+                # With the preview explicitly hidden there is no strobe timer.
+                # Retain the steady level rather than invent unrelated flashes.
                 zones=view.get('rgb_zones',())
                 if len(zones)>1:card.set_light_palette(tuple(rgb for _,rgb in zones))
                 else:card.set_light_glow(dmx_glow(view))
