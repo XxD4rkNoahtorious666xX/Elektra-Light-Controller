@@ -9,6 +9,7 @@ import uuid
 from copy import deepcopy
 from rig_model import template, validate_rig
 from light_groups import validate_groups, decode_group_frame
+from channel_effects import validate_rules, decode_rules
 
 FUNCTIONS = (
     ("pan", "Pan"), ("pan_fine", "Pan fine"),
@@ -87,6 +88,8 @@ def validate_profile(raw):
         if "light_groups" in profile or groups:profile["light_groups"]=groups
         # Articulated parts define their own independent DMX mapping.
         mapping.update(pan=0,pan_fine=0,tilt=0,tilt_fine=0)
+    if "channel_rules" in profile:
+        profile["channel_rules"]=validate_rules(profile["channel_rules"],profile)
     return profile
 
 
@@ -117,6 +120,8 @@ def decode_frame(frame, profile):
     result=dict(pan=word("pan"), tilt=word("tilt"),dimmer=read("dimmer",255),rgb=rgb)
     if profile.get("shape")=="custom" and profile.get("light_groups"):
         result["light_groups"]=decode_group_frame(frame,profile["light_groups"],profile["start"])
+    if profile.get("channel_rules"):
+        result["rule_values"]=decode_rules(frame,profile["channel_rules"],profile["start"])
     return result
 
 

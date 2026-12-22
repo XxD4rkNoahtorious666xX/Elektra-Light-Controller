@@ -6,6 +6,7 @@ import os
 import tempfile
 from fixture_profiles import validate_profile, FUNCTIONS, decode_frame
 from rig_model import decode_motion_frame
+from channel_effects import ACTIONS, targets
 
 FORMAT = 'elektra-3d-model'
 VERSION = 1
@@ -35,6 +36,11 @@ def channel_mapping(profile):
             for m in part['motions']:
                 if m['channel']: result.append((part['name']+' / '+m['name'], m['channel']))
                 if m['fine']: result.append((part['name']+' / '+m['name']+' fine', m['fine']))
+    if profile.get("channel_rules"):
+        names = targets(profile)
+        for rule in profile["channel_rules"]:
+            label = f'{names[rule["target"]]} / {ACTIONS[rule["action"]][0]} ({rule["low"]}–{rule["high"]})'
+            result.append((label, rule["channel"]))
     return result
 
 def validate_for_channels(profile, count):
@@ -62,6 +68,7 @@ def remap_profile(profile, order):
             for m in part['motions']:
                 m['channel'] = remap(m['channel'])
                 m['fine'] = remap(m['fine'])
+    for rule in profile.get("channel_rules",[]):rule["channel"]=remap(rule["channel"])
     return validate_for_channels(profile, len(order))
 
 def export_model(path, profile):

@@ -81,6 +81,8 @@ def update_dmx_card_glow(card,view,renderer=None):
     """Draw the border using the same sampled gate as the optical preview."""
     if view is None:return
     groups=renderer.group_lenses if renderer is not None and renderer.groups else None
+    if renderer is not None and getattr(renderer,'interval_preview',None) is not None:
+        groups=renderer.interval_lenses()
     light=card_light_state(view,groups)
     zones=light['rgb_zones']
     if len(zones)>1:card.set_light_palette(tuple(rgb for _,rgb in zones))
@@ -201,6 +203,8 @@ class FixtureVisual(W.QWidget):
             self.lanes+=('Bevegelse',)
         self.lanes+=('Lys',)
         self.rgb_band=20 if len(rgb_groups(model))>1 else 0
+        self.interval_strobe=bool(self.model_renderer and any(
+            r['action']=='strobe' for r in self.model_renderer.profile.get('channel_rules',[])))
         self.strobe_count=sum(len(targets) for _,targets,_ in strobe_links(model))
         self.strobe_band=24*min(8,self.strobe_count)+(20 if self.strobe_count>8 else 0)
         self.setFixedHeight(self.base_top+self.rgb_band+self.strobe_band+5+24*len(self.lanes))
@@ -221,19 +225,21 @@ class FixtureVisual(W.QWidget):
         now=monotonic()
         view=dmx_visual_state(self.controller,self.index,self.fixture,self.model,now,self.strobe_clock)
         # Short pulses need a fast sampling clock even when the period is long.
-        # Only visible cards with active, illuminated strobes run this timer.
+        # Only visible cards with active temporal effects need this timer.
         animate=getattr(theme,'UI_ANIMATIONS',True)
         pulsing=animate and self.isVisible() and any(
             row['hz'] is not None and row['level']>0 for row in view['strobe_rows'])
+        active=set();changed=False
+        gate_changed=self.sampled is None or view['strobe_gates']!=self.sampled['strobe_gates']
+        model_effects=self.model_renderer.interval_preview if self.model_renderer else None
+        interval=.015 if self.fast_preview or (model_effects and model_effects.dynamic) else .09
+        if self.model_renderer is not None and (self.model_renderer.last is None or gate_changed or now-self.model_renderer.last>=interval):
+            frame=bytes(self.controller.frames.get(self.fixture['universe'],bytes(512))).ljust(512,b'\x00')
+            changed=self.model_renderer.sample(frame,self.fixture['address'],view,now,self.strobe_clock.max_hz,animate)
+        pulsing=pulsing or (animate and self.isVisible() and model_effects is not None and model_effects.dynamic)
         if pulsing:
             if not self.strobe_timer.isActive():self.strobe_timer.start()
         elif self.strobe_timer.isActive():self.strobe_timer.stop()
-        active=set();changed=False
-        gate_changed=self.sampled is None or view['strobe_gates']!=self.sampled['strobe_gates']
-        interval=.015 if self.fast_preview else .09
-        if self.model_renderer is not None and (self.model_renderer.last is None or gate_changed or now-self.model_renderer.last>=interval):
-            frame=bytes(self.controller.frames.get(self.fixture['universe'],bytes(512))).ljust(512,b'\x00')
-            changed=self.model_renderer.sample(frame,self.fixture['address'],view,now)
         if now-self.last_sample>.4 and self.history:self.history.clear();changed=True
         for kind,name,j,channel,value in view['tracks']:
             ident=(kind,name,j,view['source'])
@@ -243,15 +249,20 @@ class FixtureVisual(W.QWidget):
                 self.history[ident].append(value);changed=True
         if now-self.last_sample>=.095:self.last_sample=now
         for ident in set(self.history)-active:del self.history[ident];changed=True
+        if model_effects is not None:
+            view['interval_strobes']=tuple(model_effects.strobes.items())
         if view!=self.sampled:
             self.sampled=view;changed=True
             descriptions=['Utgående DMX (ikke fysisk sensor eller optisk måling).',
                           'Pan/tilt er DMX-verdier, ikke kalibrerte grader.',
                           'Importert 3D følger modellens relative DMX-mapping.' if self.model_renderer else 'Standard DMX-skisse.',
-                          'Fargehjul bruker modellens fargekart eller gjenkjente fargenavn. Shutter simuleres ikke.',
+                          'Importerte intervaller styrer farger, dimmer og shutter i 3D.' if model_effects is not None else 'Fargehjul bruker modellens fargekart eller gjenkjente fargenavn. Shutter simuleres ikke.',
                           f'Knyttet Strobe: ca. {PULSE_SECONDS*1000:g} ms lys per puls, opptil {self.strobe_clock.max_hz:g} Hz; DMX endres ikke.',
-                          'Høyreklikk på forhåndsvisningen for å endre strobefart.' if self.strobe_count else 'Ingen strobe-kobling.']
+                          'Høyreklikk på forhåndsvisningen for å endre strobefart.' if self.strobe_count or self.interval_strobe else 'Ingen strobe-kobling.']
             descriptions.extend(f'Dimmer {r["dimmer"]+1}: '+(f'Strobe {r["hz"]:.1f} Hz (visning opptil {min(r["hz"],self.strobe_clock.max_hz):g} Hz)' if r['hz'] is not None else 'Ingen strobe') for r in view['strobe_rows'])
+            if model_effects is not None:
+                names={'light:global':'Felles lys',**{'light:'+g['id']:g['name'] for g in self.model_renderer.groups}}
+                descriptions.extend(f'{names.get(target,target)}: modellstrobe {hz:.1f} Hz' for target,hz in view['interval_strobes'])
             descriptions.extend(f'{name}: #{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}' for name,rgb in view['rgb_zones'])
             descriptions.extend(f'{kind}: {name} · {channel} (utgående DMX)' for kind,name,_,channel,_ in view['tracks'])
             self.setToolTip('<p>'+'<br>'.join(escape(x) for x in descriptions)+'</p>')
@@ -259,7 +270,7 @@ class FixtureVisual(W.QWidget):
             self.update()
             self.output_changed.emit()
     def set_fast_preview(self,enabled):
-        self.fast_preview=bool(enabled and self.strobe_count and getattr(theme,'UI_ANIMATIONS',True))
+        self.fast_preview=bool(enabled and (self.strobe_count or self.interval_strobe) and getattr(theme,'UI_ANIMATIONS',True))
         self.strobe_clock=StrobeClock(FAST_PREVIEW_HZ if self.fast_preview else MAX_PREVIEW_HZ)
         self.sampled=None
         self.sample()
@@ -318,7 +329,7 @@ class FixtureVisual(W.QWidget):
         dialog.open()
         cancel.setFocus(Qt.FocusReason.OtherFocusReason)
     def contextMenuEvent(self,event):
-        if not self.strobe_count:
+        if not (self.strobe_count or self.interval_strobe):
             super().contextMenuEvent(event);return
         menu=W.QMenu(self._popup_owner())
         fast=menu.addAction(f'Rask strobevisning (opptil {FAST_PREVIEW_HZ:g} Hz)')
@@ -399,7 +410,17 @@ class FixtureVisual(W.QWidget):
             elif len(v['rgb_zones'])>1:color_text=f"{len(v['rgb_zones'])} RGB-grupper"
             elif v['rgb'] is not None:color_text='#%02X%02X%02X'%v['rgb']
             else:color_text='Farge ukjent'
+            if self.model_renderer is not None and self.model_renderer.interval_preview is not None:
+                lenses=self.model_renderer.interval_lenses()
+                if len(lenses)>1:color_text=f'{len(lenses)} lysgrupper'
+                elif lenses:
+                    color,_=next(iter(lenses.values()))
+                    color_text='#%02X%02X%02X'%color
             label(p,C.QRectF(102,55,width-110,15),color_text,theme.MUTED)
+            if self.model_renderer is not None and self.model_renderer.interval_preview is not None:
+                freqs=sorted(set(hz for _,hz in v.get('interval_strobes',())))
+                status='Strobe '+', '.join(f'{hz:.1f}' for hz in freqs)+' Hz' if freqs else 'DMX-intervaller'
+                label(p,C.QRectF(102,73,width-110,15),status,theme.MUTED,10)
         else:
             p.setPen(G.QPen(G.QColor(theme.BORDER),1));p.setBrush(G.QColor.fromRgbF(accent.redF()*light,accent.greenF()*light,accent.blueF()*light) if light and visual_rgb is None and self.strobe_band else accent if light else G.QColor(theme.PANEL));p.drawRoundedRect(C.QRectF(9,10,24,19),4,4)
             level_text=f'{"Dimmer" if v["has_dimmer"] else "RGB-nivå"} {round(level*100)} %' if v['brightness'] is not None else 'Dimmer ukjent'

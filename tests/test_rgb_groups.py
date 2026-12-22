@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert any('Senter' in label.text() and 'Ytre' in label.text() for label in w.findChildren(q.Label) if q._valid(label) and label.isVisible())
     references={k:copy.deepcopy(w.data[k]) for k in ('scenes','presets','effects')}
     states=w.states
-    button('Lagre modell').click();spin(300)
+    button('Lagre DMX-profil').click();spin(300)
     assert w.current_page=='Armaturmodeller',w.current_page
     saved=load();new_model=saved['models']['RGB']
     assert [g['name'] for g in rgb_groups(new_model)]==['Senter','Ytre']

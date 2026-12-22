@@ -17,11 +17,21 @@ from ui.effects import EffectPages
 from ui.macros import MacroPages
 from ui.monitor import MonitorPages
 from ui.settings import SettingsPages
+from ui.import_export import ImportExportPages
 from ui.connections import ConnectionPages
 from ui.room_plan import RoomPlanPages
 from ui.modern import StatusStrip, PanelTile, icon
 from ui.player import PlayerArtwork, PlayerTimeline, timeline_state, mode_icon, stop_icon, PlayerFlip, player_identity
 from ui.polish import PageTransition, ActivityLayers, activity_layers, animations
+
+
+DMX_PROFILE_NAV = 'DMX-profiler'
+PAGE_DISPLAY_NAMES = {
+    'Armaturmodeller': DMX_PROFILE_NAV,
+    'Opprett armaturmodell': 'Opprett DMX-profil',
+    'Rediger armaturmodell': 'Rediger DMX-profil',
+    'Gjenopprett modellkoblinger': 'Gjenopprett DMX-profilkoblinger',
+}
 
 
 class _PlayerText(W.QLabel):
@@ -180,7 +190,7 @@ class _SidebarStatus(q.Label):
 
 
 
-class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, EffectPages, MacroPages, MonitorPages, SettingsPages, ConnectionPages, RoomPlanPages, q.Window):
+class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, EffectPages, MacroPages, MonitorPages, SettingsPages, ImportExportPages, ConnectionPages, RoomPlanPages, q.Window):
     def __init__(self):
         super().__init__(); self.title('ELC+ · PySide6' + (' · SIMULERING' if SIMULATE else '')); self.geometry('1200x800'); self.minsize(850,600)
         # Content must scroll instead of enlarging the top-level window.
@@ -399,10 +409,11 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
             groups += [('OPPSETT',[
                 ('Makroer','macro',self.presets_page),('Bevegelseseffekter','motion',lambda:self.effects_page('Bevegelse')),
                 ('Lyseffekter','light',lambda:self.effects_page('Lys')),('Armaturer','light',self.fixtures),
-                ('Armaturmodeller','models',self.models)]),
+                (DMX_PROFILE_NAV,'sliders',self.models)]),
                 ('SYSTEM',[
                 ('Tilkoblinger','network',self.connections_page),('DMX-adresser','grid',self.dmx_addresses),
                 ('Kanalstyring','sliders',self.channel_page),('DMX Monitor','monitor',self.monitor_page),
+                ('Import / eksport','layers',self.import_export_page),
                 ('Innstillinger','settings',self.settings)])]
         for group,items in groups:
             q.Label(self.nav_items,text=group,font=('Arial',10,'bold'),text_color=theme.MUTED,anchor='w').pack(fill='x',padx=12,pady=(10,3))
@@ -425,7 +436,7 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         name=title if title in self._nav_buttons else None
         if name is None:
             t=title.lower()
-            if 'modell' in t: name='Armaturmodeller'
+            if 'modell' in t or 'dmx-profil' in t: name=DMX_PROFILE_NAV
             elif 'armatur' in t or 'synlighet –' in t: name='Armaturer'
             elif 'sekvens' in t: name='Sekvenser'
             elif 'scene' in t: name='Scener'
@@ -610,7 +621,7 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         for w in self.body.winfo_children():
             if w is getattr(self,"channel_cache",None) or w is getattr(self,"control_cache",None) or w is self.player_card: w.pack_forget()
             else: w.destroy()
-        q.Label(self.body,text=title,font=('Arial',26,'bold')).pack(anchor='w',padx=20,pady=(12,6))
+        q.Label(self.body,text=PAGE_DISPLAY_NAMES.get(title,title),font=('Arial',26,'bold')).pack(anchor='w',padx=20,pady=(12,6))
         if title in ('Lysstyring','Scener','Sekvenser'): self.show_player()
         if not scroll: return
         p=q.ScrollFrame(self.body); p.pack(fill='both',expand=True,padx=10,pady=10); self.scroll_page=p; return p

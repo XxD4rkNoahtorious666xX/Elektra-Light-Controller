@@ -1,0 +1,48 @@
+ELC+ – Scrollbeskyttelse og tydeligere DMX-profiler
+=================================================
+
+Installer etter de tidligere oppdateringene for intervallmodeller,
+Import / eksport og det uavhengige simuleringsbiblioteket.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av ELC+-prosjektmappen.
+2. Pakk ut ZIP-filen og slå sammen den med den eksisterende ui/-mappen.
+   Erstatt de fem oppdaterte Python-filene.
+3. Valgfritt: erstatt testfilene i tests/ med de oppdaterte testene.
+4. Start ELC+ fra kildekoden, eller bygg på nytt med ditt eksisterende
+   byggeskript hvis du bruker installert EXE.
+
+SCROLL
+- Musehjul over en DMX-verdi, strobe-frekvens, nedtrekksmeny, slider
+  eller tekst-/tallfelt ruller redigeringssiden, ikke verdien.
+- Dette gjelder også rå native Qt-felt og deres interne tekstfelt.
+- Felt kan fortsatt redigeres med tastatur, piltaster, klikk og dra.
+- Scroll inne i en åpen nedtrekksliste eller tabell skjer fortsatt i
+  listen. Det er ikke den samme handlingen som å scrolle på et lukket felt.
+- Støtter touchpadens pixel-delta og horisontal scroll.
+- Eksisterende scrollbeskyttelse på lysstyringens slidere beholdes.
+
+SKILLE MELLOM DMX OG 3D
+- Menyen Armaturmodeller heter nå DMX-profiler.
+- DMX-profiler oppgir kanalrekkefølge, funksjoner, kontroller og av-verdier.
+- 3D-simuleringer har geometri og visualisering, og ligger separat i
+  Import / eksport -> 3D-simuleringsbibliotek.
+- Hvert DMX-profilkort har en egen, visuelt adskilt seksjon for tilknyttet
+  3D-simulering med forhåndsvisning, eller status for standardvisning.
+- Redigeringssiden forklarer hvilket kanaloppsett som redigeres og
+  hvilken 3D-simulering som eventuelt er tilknyttet.
+- De interne sidenavnene er beholdt for kompatibilitet.
+
+Ingen prosjektdata, DMX-koblinger, kanalverdier, 3D-modellfiler,
+oppstartslogikk, kanalstyringsside eller fargepalett er endret.
+
+TESTING
+66 automatiske tester bestått: 11 nye headless tester for scrollpolicy
+og terminologi, samt 55 eksisterende tester for bibliotek, intervaller,
+RGBW, strobe, oppstart og modellmigrering.
+En native Qt-test for Strobe-editorens ekte felter følger med, men ble
+hoppet over her fordi PySide6 ikke finnes i testmiljøet.
+De medfølgende eksisterende GUI-testene har oppdaterte knappetekster.
+
+Kjør scrolltesten (uten fysisk lysutgang):
+  python -m unittest discover -s tests -p test_dmx_profile_scroll.py -v

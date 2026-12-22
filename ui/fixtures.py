@@ -2,11 +2,12 @@
 import theme
 from storage import *
 from ui import widgets as q
-from ui.widgets import messagebox, colorchooser, filedialog
+from ui.widgets import messagebox, colorchooser
 from ui.wheel_colors import valid_map
 from ui.fixture_overview import DMXOverview, WLEDOverview, host_overview, draft_dmx, references
 from ui.model_overview import ModelOverview, model_draft, model_usage, placement_preview
-from model_exchange import import_model, validate_for_channels, channel_mapping, remap_profile
+from simulation_library import LINKS, remap_binding, unbind_simulation
+from ui.simulation_thumbnail import SimulationThumbnail
 from ui.strobe_editor import StrobeMappingEditor
 from strobe_preview import validate_strobe_model
 
@@ -19,15 +20,18 @@ class FixturePages:
         fixtures=self.data['fixtures']
         groups=self.data.get('model_groups',{})
 
+        q.Label(p,text='En DMX-profil (armaturmodell) definerer kanaler, funksjoner og kontroller. 3D-simuleringer er separate og brukes bare til visualisering.',
+                anchor='w',justify='left',wraplength=560,text_color=theme.MUTED).pack(fill='x',padx=10,pady=(2,8))
         toolbar=q.Frame(p,fg_color='transparent'); toolbar.pack(fill='x',padx=6,pady=(4,8))
-        search=q.Entry(toolbar,placeholder_text='Søk etter modell eller kanal …',height=38)
+        search=q.Entry(toolbar,placeholder_text='Søk etter DMX-profil eller kanal …',height=38)
         search.pack(side='left',fill='x',expand=True,padx=(0,8))
-        q.Button(toolbar,text='+ Opprett armaturmodell',command=self.model_editor,height=38,
+        q.Button(toolbar,text='+ Opprett DMX-profil',command=self.model_editor,height=38,
                  fg_color=theme.SUCCESS).pack(side='right')
+        q.Button(p,text='Åpne 3D-bibliotek',command=self.import_export_page,height=34).pack(anchor='w',padx=10,pady=(0,6))
         summary=q.Label(p,text='',text_color=theme.MUTED,anchor='w')
         summary.pack(fill='x',padx=10,pady=(2,4))
         grid=q.Frame(p,fg_color='transparent'); grid.pack(fill='x',padx=6,pady=(0,8))
-        empty=q.Label(p,text='Ingen modeller funnet.',text_color=theme.MUTED)
+        empty=q.Label(p,text='Ingen DMX-profiler funnet.',text_color=theme.MUTED)
         cards=[]
         # Sort the presentation only; project data, references and channel order
         # are deliberately left untouched.
@@ -40,13 +44,20 @@ class FixturePages:
             title.setToolTip(name)
             q.Label(card,text=f'{len(channels)} DMX-kanaler',font=('Arial',15,'bold'),anchor='w').pack(fill='x',padx=12,pady=(2,3))
             q.Label(card,text=f'{used} armaturer  ·  {menus} egne menyer',text_color=theme.MUTED,anchor='w').pack(fill='x',padx=12,pady=(0,4))
+            q.Button(card,text='Rediger DMX-profil',command=lambda n=name:self.model_editor(n),height=36).pack(fill='x',padx=10,pady=(8,6))
             visual=self.data.get('model_visuals',{}).get(name)
+            simulation=q.Frame(card,fg_color=theme.CANVAS,corner_radius=7,border_width=1,border_color=theme.BORDER)
+            simulation.pack(fill='x',padx=10,pady=(0,10))
+            q.Label(simulation,text='Tilknyttet 3D-simulering',text_color=theme.MUTED,anchor='w',
+                    font=('Arial',12,'bold')).pack(fill='x',padx=8,pady=(8,3))
             if visual is not None:
-                q.Label(card,text='3D: '+str(visual.get('name','Modell')),text_color=theme.SUCCESS_TEXT,anchor='w',wraplength=235).pack(fill='x',padx=12,pady=(2,2))
-            q.Button(card,text='Rediger modell',command=lambda n=name:self.model_editor(n),height=36).pack(fill='x',padx=10,pady=(8,4))
-            q.Button(card,text='Bytt 3D-modell …' if visual else 'Importer 3D-modell …',command=lambda n=name:self.import_model_visual(n),height=34).pack(fill='x',padx=10,pady=(0,4))
-            if visual is not None:
-                q.Button(card,text='Fjern 3D-modell',command=lambda n=name:self.remove_model_visual(n),height=30).pack(fill='x',padx=10,pady=(0,4))
+                SimulationThumbnail(simulation,visual,height=106).pack(fill='x',padx=7,pady=(3,3))
+                q.Label(simulation,text=str(visual.get('name','3D-modell')),text_color=theme.SUCCESS_TEXT,
+                        anchor='w',wraplength=220).pack(fill='x',padx=8,pady=(2,2))
+            else:
+                q.Label(simulation,text='Standardvisning',text_color=theme.MUTED,anchor='w').pack(fill='x',padx=8,pady=(2,2))
+            q.Button(simulation,text='Administrer 3D-simulering' if visual else 'Velg 3D-simulering …',
+                     command=lambda n=name:self.import_export_page(n),height=34).pack(fill='x',padx=7,pady=(4,7))
 
             searchable=' '.join([name]+[channel_name(c) for c in channels]+[c['role'] for c in channels]).casefold()
             cards.append((card,searchable))
@@ -64,7 +75,7 @@ class FixturePages:
                 if i not in visible: card.grid_remove()
             for pos,i in enumerate(visible):
                 cards[i][0].grid(row=pos//cols,column=pos%cols,sticky='nsew',padx=5,pady=5)
-            summary.configure(text=f'Viser {len(visible)} av {len(models)} armaturmodeller')
+            summary.configure(text=f'Viser {len(visible)} av {len(models)} DMX-profiler')
             if not visible: empty.pack(anchor='w',padx=10,pady=10,before=grid)
             else: empty.pack_forget()
 
@@ -72,36 +83,9 @@ class FixturePages:
         search.textChanged.connect(reflow)
         reflow()
         if models:
-            q.Button(p,text='Gjenopprett låste modellkoblinger',command=self.repair_model_select,
+            q.Button(p,text='Gjenopprett låste DMX-profilkoblinger',command=self.repair_model_select,
                      fg_color=theme.WARNING,height=36).pack(anchor='w',padx=10,pady=(10,6))
 
-
-    def import_model_visual(self,name):
-        if not self.require_dev():return
-        filename=filedialog.askopenfilename(parent=self,title='Importer 3D-modell fra Movinghead Simulator',filetypes=[('Elektra 3D-modell','*.elcmodel')])
-        if not filename:return
-        try:
-            channels=self.data['models'][name]
-            profile=validate_for_channels(import_model(filename),len(channels))
-            rows=[f'{label}: {ch} → {channel_name(channels[ch-1])}' for label,ch in channel_mapping(profile)]
-            mapping='\n'.join(rows[:20])
-            if len(rows)>20:mapping+=f'\n… og {len(rows)-20} til'
-            prompt=f'Knytt «{profile["name"]}» til «{name}»?'
-            prompt+='\n\nSimulatorens relative DMX-kanaler må stemme med armaturmodellen. Kontroller koblingene:'
-            prompt+='\n'+(mapping or 'Ingen DMX-koblinger; modellen vises statisk.')
-            prompt+='\n\nDette endrer kun visualiseringen, ikke DMX-oppsett eller scener.'
-            if not messagebox.askyesno('Importer 3D-modell',prompt,parent=self):return
-            d=copy.deepcopy(self.data);d.setdefault('model_visuals',{})[name]=profile
-            self.save(d,reset=False);self.models()
-        except Exception as exc:self.error(exc)
-
-    def remove_model_visual(self,name):
-        if not self.require_dev():return
-        if not messagebox.askyesno('Fjern 3D-modell','Gjenopprett standardvisualiseringen? DMX-oppsettet endres ikke.',parent=self):return
-        try:
-            d=copy.deepcopy(self.data);d.setdefault('model_visuals',{}).pop(name,None)
-            self.save(d,reset=False);self.models()
-        except Exception as exc:self.error(exc)
 
     def backup_before_model_change(self,snapshot):
         directory=ROOT/'model_backups'
@@ -118,11 +102,11 @@ class FixturePages:
             names=[n for n in self.data['models'] if saved_reference_groups(self.data,n,snapshot)]
         except Exception as e: return self.error(e)
         p=self.page('Gjenopprett modellkoblinger')
-        self.btn(p,'Tilbake til armaturmodeller',self.models)
+        self.btn(p,'Tilbake til DMX-profiler',self.models)
         if not names:
-            q.Label(p,text='Ingen låste modellkoblinger funnet.').pack(pady=10)
+            q.Label(p,text='Ingen låste DMX-profilkoblinger funnet.').pack(pady=10)
             return
-        q.Label(p,text='Velg modellen med låste scener, makroer eller lagrede oppsett.',wraplength=630).pack(pady=8)
+        q.Label(p,text='Velg DMX-profilen med låste scener, makroer eller lagrede oppsett.',wraplength=630).pack(pady=8)
         for n in names: self.btn(p,n,lambda n=n:self.repair_model_references(n))
 
 
@@ -182,10 +166,19 @@ class FixturePages:
     def model_editor(self,old=None):
         if not self.require_dev(): return
         p=self.page('Opprett armaturmodell' if old is None else 'Rediger armaturmodell')
+        # Protect all present and future value widgets inside this editor.
+        # Raw Qt fields (e.g. the Strobe mapping) share the same wheel guard.
+        p._elc_value_wheel_guard=True
+        q.Label(p,text='DMX-profil: kanaloppsett, funksjoner og kontroller. 3D-simuleringen redigeres ikke her.',
+                text_color=theme.MUTED,anchor='w',justify='left',wraplength=560).pack(fill='x',padx=8,pady=(0,5))
+        visual=self.data.get('model_visuals',{}).get(old)
+        simulation_name=visual.get('name','3D-modell') if visual else 'Ingen (standardvisning)'
+        q.Label(p,text='3D-simulering: '+simulation_name+' · administreres under Import / eksport',
+                text_color=theme.MUTED,anchor='w',justify='left',wraplength=560).pack(fill='x',padx=8,pady=(0,6))
         host=q.Frame(p,fg_color=theme.PANEL,corner_radius=12,border_width=1,border_color=theme.BORDER)
         host.pack(anchor='w',padx=8,pady=(2,10))
         overview=ModelOverview(host);host.layout().addWidget(overview,0,0);overview.fit_viewport(host,p)
-        name=self.entry(p,'Modellnavn',old or ''); rows=[]; area=q.Frame(p,fg_color='transparent'); area.pack(fill='x',pady=8)
+        name=self.entry(p,'Navn på DMX-profil',old or ''); rows=[]; area=q.Frame(p,fg_color='transparent'); area.pack(fill='x',pady=8)
         q.Label(area,text='DMX-kanaler · bruk pilene for å endre kanalrekkefølge',font=('Arial',15,'bold')).pack(anchor='w',padx=8,pady=(0,4))
         q.Label(area,text='Av-verdi brukes ved Nullstill i armaturinnstillinger (0–255). Pan/Tilt og Fine følger posisjonssliderne før eventuell invertering.',
                 text_color=theme.MUTED,wraplength=620,justify='left').pack(anchor='w',padx=8,pady=(0,6))
@@ -465,7 +458,7 @@ class FixturePages:
 
         def save():
             try:
-                n=name.get().strip(); assert n and rows and len(rows)<=512,'Oppgi navn og 1–512 kanaler'; assert n==old or n not in self.data['models'],'Modellnavnet finnes allerede'
+                n=name.get().strip(); assert n and rows and len(rows)<=512,'Oppgi navn og 1–512 kanaler'; assert n==old or n not in self.data['models'],'Navnet på DMX-profilen finnes allerede'
                 channels=read_channels()
                 d=copy.deepcopy(self.data); snapshot=None
                 old_model=d['models'].get(old,[])
@@ -498,7 +491,7 @@ class FixturePages:
                     for i,j in enumerate(order) if j is not None))
                 if affected_change:
                     prompt=('Sceneverdier, makroer og lagrede oppsett følger eksisterende kanaler. '
-                            'Verdier for fjernede eller endrede kanalfunksjoner overføres ikke. Nye kanaler bruker modellens standard-/av-verdi '
+                            'Verdier for fjernede eller endrede kanalfunksjoner overføres ikke. Nye kanaler bruker DMX-profilens standard-/av-verdi '
                             '(motorer bruker senter). Custom-effekter beholder kompatible kurver; kurver som ikke kan overføres må gjennomgås. '
                             'Makroer og innebygde effekter kan miste de berørte verdiene. En sikkerhetskopi av originalene lagres.')
                     if old in d.get('model_visuals',{}):prompt+=' Kontroller også den importerte 3D-modellens DMX-koblinger etter endringen.'
@@ -509,13 +502,12 @@ class FixturePages:
                     remap_model_channels(d,old,n,old_model,channels,order,snapshot)
                     # Preserve the original project before committing migration.
                     self.backup_before_model_change(original_snapshot)
-                visuals=d.setdefault('model_visuals',{})
-                if old in visuals:
-                    visual=visuals.pop(old)
+                if old in d.get(LINKS,{}):
                     try:
-                        visuals[n]=remap_profile(visual,order) if reordered else validate_for_channels(visual,len(channels))
+                        remap_binding(d,old,n,order)
                     except (ValueError,TypeError,KeyError) as exc:
-                        if not messagebox.askyesno('3D-modellens DMX-kobling',str(exc)+'\n\nFjerne 3D-visualiseringen og lagre DMX-modellen likevel?',parent=self):return
+                        if not messagebox.askyesno('3D-modellens DMX-kobling',str(exc)+'\n\nKoble fra 3D-modellen og lagre DMX-profilen likevel? Simuleringen beholdes i biblioteket.',parent=self):return
+                        unbind_simulation(d,old)
                 d['models'].pop(old,None); d['models'][n]=channels; d.setdefault('model_groups',{}).pop(old,None); d['model_groups'][n]=groups
                 previous_groups={g['name']:g['id'] for g in self.data.get('model_groups',{}).get(old,[])}
                 new_names={g['id']:g['name'] for g in groups}
@@ -532,16 +524,16 @@ class FixturePages:
                 self.save(d,reset=not defaults_only)
                 if migrate and snapshot is not None:
                     try: write_project_json(SHOW_SNAPSHOT,snapshot)
-                    except Exception as e: self.error('Modellen er lagret, men det lagrede showoppsettet kunne ikke oppdateres. Lagre et nytt oppsett. '+str(e))
+                    except Exception as e: self.error('DMX-profilen er lagret, men det lagrede showoppsettet kunne ikke oppdateres. Lagre et nytt oppsett. '+str(e))
                 self.models()
             except Exception as e:self.error(e)
-        self.btn(p,'Lagre modell',save)
+        self.btn(p,'Lagre DMX-profil',save)
         if old:
             def delete():
                 if not self.require_dev(): return
-                if any(f['model']==old for f in self.data['fixtures']):return self.error('Modellen er i bruk')
-                d=json.loads(json.dumps(self.data)); del d['models'][old]; d.setdefault('model_visuals',{}).pop(old,None); self.save(d); self.models()
-            self.btn(p,'Slett modell',delete,fg_color=theme.DANGER)
+                if any(f['model']==old for f in self.data['fixtures']):return self.error('DMX-profilen er i bruk')
+                d=json.loads(json.dumps(self.data)); del d['models'][old]; unbind_simulation(d,old); self.save(d); self.models()
+            self.btn(p,'Slett DMX-profil',delete,fg_color=theme.DANGER)
 
 
     def wled_status_color(self,info):

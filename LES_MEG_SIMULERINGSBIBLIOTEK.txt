@@ -1,0 +1,62 @@
+ELC+ – Uavhengig bibliotek for armatursimuleringer
+================================================
+
+Denne oppdateringen bygger videre på Import / eksport-siden og
+intervallmodellene fra Movinghead Simulator (v0.3.6/v0.3.7).
+Installer de tidligere oppdateringene først dersom de mangler.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av ELC+-prosjektmappen og prosjektdataene.
+2. Pakk ut ZIP-filen. Kopier de tre Python-filene i roten til ELC+
+   og de tre Python-filene i ui/ til eksisterende ui/-mappe.
+3. Valgfritt: kopier tests/ (oppdaterer tidligere import/eksport-test).
+4. Start fra kildekoden. Bygg på nytt med ditt eksisterende
+   byggeskript dersom du bruker installert EXE.
+
+Ingen endring av theme.py, kanalstyringssiden, strobe_preview.py,
+main_window.py, byggfiler eller lysutgangens oppstartslogikk.
+
+BRUK
+Dev-mode -> Import / eksport -> Armatursimuleringer.
+- + Importer simulering: velg .elcmodel. Ingen armaturmodell trengs.
+- Biblioteket viser hvert 3D-objekt med en statisk forhåndsvisning,
+  antall DMX-kanaler, intervaller, lysgrupper og tilknyttede armaturtyper.
+- Knytt til armaturmodell: velg en kompatibel eksisterende DMX-modell.
+  Kontrollér relative kanaler mot armaturens DMX-tabell.
+- Koble fra: fjerner kun koblingen, ikke den lagrede simuleringen.
+- Eksporter: eksporter originalmodellen til Movinghead Simulator.
+- Slett: kan bare slette simuleringer som ikke er i bruk.
+- Under Armaturmodeller vises en preview av den tilknyttede modellen;
+  Velg/Administrer 3D-modell åpner biblioteket med armaturmodellen valgt.
+
+Modellbiblioteket er en egen samling i det aktuelle prosjektet,
+IKKE et felles bibliotek på tvers av uavhengige prosjekter.
+Alle bibliotekmodeller (også de som ikke er knyttet til armaturer)
+følger med ved eksport av hele prosjektet.
+
+MIGRERING
+Tidligere lagrede 3D-modeller flyttes automatisk til biblioteket i
+minnet ved oppstart eller prosjektimport. Identiske modeller deles.
+Gyldige eksisterende armaturkoblinger beholdes. Ved neste lagring
+skrives de separate feltene til prosjektfilen.
+Hvis en tidligere 3D-modell er foreldreløs, beholdes den som en
+ukoblet simulering. Behold en sikkerhetskopi hvis du vil gå tilbake
+til en eldre variant av ELC+; eldre versjoner forstår ikke nye koblinger.
+
+Bare simulatorprofilene og separate koblinger lagres. En kompatibel
+visningsmapping beregnes i minnet for eksisterende armaturkort.
+Hvis DMX-kanalrekkefølgen endres, flyttes den aktuelle koblingens
+kanaler uten å endre originalmodellen eller andre armaturtyper.
+Ved sletting av en armaturmodell beholdes simuleringen. Ved
+fjerning av brukte DMX-kanaler kan du velge å avbryte endringen
+eller koble simuleringen fra. Fysisk DMX endres ikke ved modellimport.
+
+TESTING
+55 automatiske tester bestått: 14 import-/eksport- og bibliotektester
+og 41 eksisterende tester for intervaller, RGBW, strobe, oppstart
+og modellmigrering. Den faktiske simulatorens tre eksempelmodeller
+er også importert uten armaturmodeller.
+PySide6 er ikke tilgjengelig i testmiljøet, så faktiske grafiske
+forhåndsvisninger og Qt-layout er ikke kjørt her. Forhåndsvisningen
+bruker den eksisterende ELC 3D-rendereren, i modellens standardpose,
+uten animasjoner eller fysisk DMX.

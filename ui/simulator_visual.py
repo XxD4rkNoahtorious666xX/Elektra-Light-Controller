@@ -5,6 +5,7 @@ import rig_model as rig
 from light_groups import default_lenses, mapped_group_lenses
 import simulator_mesh as mesh
 from model_exchange import validate_for_channels, fixture_values
+from interval_preview import IntervalPreview
 
 CAMERA=mesh.unit((5.,-9.,4.6))
 RIGHT=mesh.unit(mesh.cross((0,0,1),CAMERA))
@@ -15,6 +16,9 @@ AXES=(CAMERA,RIGHT,UP,LIGHT,mesh.unit((6,-1,3.8)),mesh.unit(mesh.add(LIGHT,CAMER
 class CardModel:
     def __init__(self, profile, count):
         self.profile=validate_for_channels(profile,count)
+        self.interval_preview=IntervalPreview(self.profile) if self.profile.get("channel_rules") else None
+        self.pose_overrides={}
+        self.axis_overrides={}
         self.custom=self.profile['shape']=='custom'
         self.parts=self.profile.get('parts',[]) if self.custom else []
         self.words=rig.defaults(self.parts)
@@ -33,7 +37,7 @@ class CardModel:
         else:
             self.meshes=[mesh.RenderMesh(faces) for faces in mesh.model_meshes(self.profile['shape'],self.profile['width'],self.profile['length'])]
 
-    def sample(self,frame,start,view,now):
+    def sample(self,frame,start,view,now,preview_hz=2.,animate=True):
         values,words=fixture_values(self.profile,frame,start)
         dt=0. if self.last is None else min(.2,max(0.,now-self.last))
         self.last=now
@@ -58,18 +62,37 @@ class CardModel:
         if dim is None:dim=round(255*brightness) if brightness is not None else 255
         lens=(rgb,dim)
         group_lenses=mapped_group_lenses(self.groups,values.get("light_groups",{}),gates)
-        changed=(values!=self.values or new_words!=self.words or angles!=self.angles or lens!=self.lens
+        interval_changed=False
+        if getattr(self,"interval_preview",None) is not None:
+            previous_strobes=dict(self.interval_preview.strobes)
+            lens,group_lenses=self.interval_preview.sample(new_words,angles,values,view,now,preview_hz,animate)
+            overrides=self.interval_preview.overrides
+            pose_overrides={k[7:]:v for k,v in overrides.items() if k.startswith("motion:")}
+            axis_overrides={k[5:]:v[1] for k,v in overrides.items() if k.startswith("axis:")}
+            interval_changed=(pose_overrides!=self.pose_overrides or axis_overrides!=self.axis_overrides
+                              or previous_strobes!=self.interval_preview.strobes)
+            self.pose_overrides,self.axis_overrides=pose_overrides,axis_overrides
+        changed=(interval_changed or values!=self.values or new_words!=self.words or angles!=self.angles or lens!=self.lens
                  or group_lenses!=self.group_lenses)
         self.values,self.words,self.angles,self.lens=values,new_words,angles,lens
         self.group_lenses=group_lenses
         if changed:self.cache_key=None
         return changed
 
+    def interval_lenses(self):
+        if self.interval_preview is None:return None
+        lenses=dict(self.group_lenses)
+        if not self.custom or any(p['optical'] and not p.get('light_group') for p in self.parts):
+            color,dim=self.lens
+            lenses['light:global']=(color if color is not None else (255,255,255),dim)
+        return lenses
+
     def pose(self):
         if self.custom:
-            all_transforms=rig.world_transforms(self.parts,self.words,self.angles)
+            all_transforms=rig.world_transforms(self.parts,self.words,self.angles,self.pose_overrides)
             return [(self.meshes[p['id']],*all_transforms[p['id']]) for p in self.parts if p['id'] in self.meshes]
         def axis(name):
+            if name in self.axis_overrides:return self.axis_overrides[name]
             config=self.profile[name]
             word=self.values.get(name)
             return mesh.dmx_angle(32768 if word is None else word,config['travel'],config['offset'],config['invert'])
@@ -87,7 +110,7 @@ class CardModel:
             p=G.QPainter(self.pixmap);p.setRenderHint(G.QPainter.RenderHint.Antialiasing)
             pose=self.pose()
             if self.custom:
-                transforms=rig.world_transforms(self.parts,self.words,self.angles)
+                transforms=rig.world_transforms(self.parts,self.words,self.angles,self.pose_overrides)
                 bounds=[]
                 for part in self.parts:
                     if part['kind']=='group':continue

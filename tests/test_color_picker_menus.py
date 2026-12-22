@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as directory:
     name=next(e for e in w.findChildren(q.Entry) if q._valid(e) and e.isVisible() and e.get()=='Meny 1')
     name.setText('Farger');button('Endre navn').click();spin()
     assert [e.get() for e in placements()]==['Farger','Skjult','Farger']
-    button('Lagre modell').click();spin(300)
+    button('Lagre DMX-profil').click();spin(300)
     assert w.current_page=='Armaturmodeller' and states is w.states and w.data['scenes']==original
     saved=load();new_model=saved['models']['Hybrid']
     assert {k:vis for k,label,vis in display_items(new_model) if k.endswith('-picker')}=={

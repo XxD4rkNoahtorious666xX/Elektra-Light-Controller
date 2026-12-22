@@ -186,7 +186,7 @@ page(w.scenes_page)
 w.save_show_snapshot()
 page(w.model_editor,'Spot')
 button('+ Legg til DMX-kanal').click(); spin(150)
-button('Lagre modell').click(); spin(250)
+button('Lagre DMX-profil').click(); spin(250)
 assert len(w.data['models']['Spot'])==10
 assert w.activate_scene('A'); spin(80); assert w.frames[1][4]==100
 assert w.activate_preset('p'); spin(80); assert w.frames[1][4]==255
@@ -200,7 +200,7 @@ d=copy.deepcopy(w.data); d['scenes']['A']['spot1']['model_review_required']=True
 d['presets']['p']['targets']['spot1']['model_review_required']=True
 w.save(d,reset=False)
 page(w.models)
-button('Gjenopprett låste modellkoblinger').click(); spin(100)
+button('Gjenopprett låste DMX-profilkoblinger').click(); spin(100)
 button('Spot').click(); spin(400)
 button('Bekreft og gjenopprett').click(); spin(250)
 assert not saved_reference_groups(w.data,'Spot')
@@ -216,7 +216,7 @@ w.save(d,reset=False)
 page(w.model_editor,'Spot')
 name_field=next(x for x in widgets(q.Entry) if x.get()=='Dimmer')
 name_field.delete(0,'end'); name_field.insert(0,'Ny dimmerkontroll')
-button('Lagre modell').click(); spin(250)
+button('Lagre DMX-profil').click(); spin(250)
 assert w.data['scenes']['A']['spot1']['model_review_required']
 stored=copy.deepcopy(w.data['scenes']['A'])
 page(w.scenes_page)

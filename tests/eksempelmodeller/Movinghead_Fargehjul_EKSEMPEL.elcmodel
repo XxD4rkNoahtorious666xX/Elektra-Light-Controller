@@ -1,0 +1,135 @@
+{
+  "format": "elektra-3d-model",
+  "version": 1,
+  "profile": {
+    "id": "38d2541280c5403da1b7daeb9b7f0dce",
+    "name": "Movinghead – fargehjul EKSEMPEL",
+    "shape": "spot",
+    "width": 100,
+    "length": 100,
+    "universe": 0,
+    "start": 1,
+    "channels": {
+      "pan": 1,
+      "pan_fine": 2,
+      "tilt": 3,
+      "tilt_fine": 4,
+      "dimmer": 5,
+      "red": 0,
+      "green": 0,
+      "blue": 0
+    },
+    "pan": {
+      "travel": 540,
+      "offset": 0,
+      "invert": false
+    },
+    "tilt": {
+      "travel": 270,
+      "offset": 0,
+      "invert": false
+    },
+    "channel_rules": [
+      {
+        "id": "16faf128a0d145a19353f6f3f9776a8f",
+        "channel": 6,
+        "target": "light:global",
+        "action": "color_select",
+        "low": 0,
+        "high": 127,
+        "minimum": 0.0,
+        "maximum": 0.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "2edd7e0fcdf44d7594f86d5782026418",
+        "channel": 6,
+        "target": "light:global",
+        "action": "color_cycle",
+        "low": 128,
+        "high": 191,
+        "minimum": 0.0,
+        "maximum": -6.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "d8af1cee44d444328372be2f14e3b8c0",
+        "channel": 6,
+        "target": "light:global",
+        "action": "color_cycle",
+        "low": 192,
+        "high": 255,
+        "minimum": 0.0,
+        "maximum": 6.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "9af443ba73984fe497931c2426a9d4d2",
+        "channel": 7,
+        "target": "light:*",
+        "action": "steady",
+        "low": 0,
+        "high": 0,
+        "minimum": 0.0,
+        "maximum": 0.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "811e21d9811e4e47ba37d9179ee92ae1",
+        "channel": 7,
+        "target": "light:*",
+        "action": "strobe",
+        "low": 1,
+        "high": 255,
+        "minimum": 0.5,
+        "maximum": 15.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      }
+    ]
+  }
+}

@@ -195,8 +195,8 @@ def defaults(parts):
     return {m["id"]:m["default"] for p in parts for m in p["motions"]}
 
 
-def world_transforms(parts,words=None,spin_angles=None):
-    words=words or {};spin_angles=spin_angles or {};by_id={p["id"]:p for p in parts};result={}
+def world_transforms(parts,words=None,spin_angles=None,pose_overrides=None):
+    words=words or {};spin_angles=spin_angles or {};pose_overrides=pose_overrides or {};by_id={p["id"]:p for p in parts};result={}
     def solve(part_id):
         if part_id in result:return result[part_id]
         p=by_id[part_id]
@@ -205,10 +205,13 @@ def world_transforms(parts,words=None,spin_angles=None):
         r=mm(r,euler(p["rotation"]))
         for motion in p["motions"]:
             value=motion_value(motion,words.get(motion["id"],motion["default"]))
+            kind=motion["kind"]
+            override=pose_overrides.get(motion["id"])
+            if override is not None:kind,value=override
             axis=motion["axis"];length=math.hypot(*axis)
             if length<1e-12:continue
-            if motion["kind"] in ("rotate","spin"):
-                angle=spin_angles.get(motion["id"],0.) if motion["kind"]=="spin" else value
+            if kind in ("rotate","spin"):
+                angle=spin_angles.get(motion["id"],0.) if kind=="spin" else value
                 r=mm(r,axis_rotation(axis,angle))
             else:t=vec_add(t,mv(r,vec_scale(axis,value/length)))
         result[part_id]=(r,t)

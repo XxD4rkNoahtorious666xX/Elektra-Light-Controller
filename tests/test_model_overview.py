@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as temp:
     # Save a harmless rename through the existing action with intact references.
     w.resize(1400,900);spin()
     name=next(v for v in visible(q.Entry) if v.get()=='Spot');name.setText('Spot ny')
-    button('Lagre modell').click();spin(350)
+    button('Lagre DMX-profil').click();spin(350)
     assert w.current_page=='Armaturmodeller'
     saved=load()
     assert 'Spot ny' in saved['models'] and saved['fixtures'][0]['model']=='Spot ny'

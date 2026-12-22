@@ -1,0 +1,675 @@
+{
+  "format": "elektra-3d-model",
+  "version": 1,
+  "profile": {
+    "id": "9c3a6d54c6e7486180ff5166dcd0583c",
+    "name": "Strobe ved bar – intervallEKSEMPEL",
+    "shape": "custom",
+    "width": 100,
+    "length": 100,
+    "universe": 0,
+    "start": 1,
+    "channels": {
+      "pan": 0,
+      "pan_fine": 0,
+      "tilt": 0,
+      "tilt_fine": 0,
+      "dimmer": 2,
+      "red": 0,
+      "green": 0,
+      "blue": 0
+    },
+    "pan": {
+      "travel": 540,
+      "offset": 0,
+      "invert": false
+    },
+    "tilt": {
+      "travel": 270,
+      "offset": 0,
+      "invert": false
+    },
+    "parts": [
+      {
+        "id": "9b1b51e2d6794876b52e9280a46ea376",
+        "name": "Strobehus",
+        "kind": "box",
+        "parent": null,
+        "position": [
+          0.0,
+          0.0,
+          0.44079999999999997
+        ],
+        "rotation": [
+          -9.0,
+          0.0,
+          13.0
+        ],
+        "offset": [
+          0.0,
+          0.09,
+          0.0
+        ],
+        "size": [
+          2.6084,
+          0.78,
+          0.43
+        ],
+        "color": "#393b40",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "cf509918284f46d3a1fc23076457c7a0",
+        "name": "Øvre skråside",
+        "kind": "polygon",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.040000000000000036,
+          0.215
+        ],
+        "rotation": [
+          90.0,
+          0.0,
+          90.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.04,
+          0.4863598667653407,
+          2.6144
+        ],
+        "color": "#393b40",
+        "optical": false,
+        "motions": [],
+        "sides": 3
+      },
+      {
+        "id": "970b29b2183c4f0b977a838f76e6f614",
+        "name": "Nedre skråside",
+        "kind": "polygon",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.040000000000000036,
+          -0.215
+        ],
+        "rotation": [
+          90.0,
+          0.0,
+          90.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.04,
+          0.4863598667653407,
+          2.6144
+        ],
+        "color": "#393b40",
+        "optical": false,
+        "motions": [],
+        "sides": 3
+      },
+      {
+        "id": "f7b2186a16054e058cc6cbea4d3328b0",
+        "name": "Rammekant",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.3496,
+          -0.39064
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.6220000000000003,
+          0.15200000000000002,
+          0.0722
+        ],
+        "color": "#292b30",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "3314a813b48842bb8946ba68a71d1e67",
+        "name": "Endestykke",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          -1.16052,
+          -0.34884000000000004,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.30096,
+          0.14896,
+          0.709
+        ],
+        "color": "#393b40",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "7b5cd911ee5644eba860f93a1e406057",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          -1.1856,
+          -0.443,
+          -0.24016
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "f647809e7a1843a4ac74ef75fa6ac88d",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          -1.1856,
+          -0.443,
+          -0.12008
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "9b0c7701bc1648b98d6f8cc5c8be046d",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          -1.1856,
+          -0.443,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "9db5a254e3784632bae7cba606620529",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          -1.1856,
+          -0.443,
+          0.12008
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "18ca126db2ce49aca4a413d346084e3a",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          -1.1856,
+          -0.443,
+          0.24016
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "1ef9905c258e4ea8b4b186606141d515",
+        "name": "Rammekant",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.3496,
+          0.39064
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.6220000000000003,
+          0.15200000000000002,
+          0.0722
+        ],
+        "color": "#292b30",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "bcd1329ff72347f7a6992452e728d1fd",
+        "name": "Endestykke",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          1.16052,
+          -0.34884000000000004,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.30096,
+          0.14896,
+          0.709
+        ],
+        "color": "#393b40",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "fae150b55c2347b0b08b246e559c235a",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          1.1856,
+          -0.443,
+          -0.24016
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "df8c1076bf0245aea8fe433529b6fd2f",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          1.1856,
+          -0.443,
+          -0.12008
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "5a6b0f320b3e4921a69ed874125c86d8",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          1.1856,
+          -0.443,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "0aaa197f55a54f099850a438c56d157c",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          1.1856,
+          -0.443,
+          0.12008
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "0f01142e146e49e89cb85121ce6e5646",
+        "name": "Luftespalte",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          1.1856,
+          -0.443,
+          0.24016
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.1444,
+          0.03,
+          0.0456
+        ],
+        "color": "#0a0c10",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "8692577e8c8643ccae473e225e890bb2",
+        "name": "Lysflate",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.432,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.98,
+          0.034,
+          0.675
+        ],
+        "color": "#ffffff",
+        "optical": true,
+        "motions": []
+      },
+      {
+        "id": "59b80021593d43f7af914c7ef3db14d1",
+        "name": "Frekvensskala",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.48260000000000003,
+          -0.38988
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.8468000000000002,
+          0.03,
+          0.03344
+        ],
+        "color": "#535a62",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "f1febf87603b405c86bb47b5c3162cb0",
+        "name": "Frekvensindikator",
+        "kind": "box",
+        "parent": "9b1b51e2d6794876b52e9280a46ea376",
+        "position": [
+          0.0,
+          -0.53808,
+          -0.38988
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08360000000000001,
+          0.03496,
+          0.05472
+        ],
+        "color": "#ffb34d",
+        "optical": false,
+        "motions": [
+          {
+            "id": "6abfd7e9b5d044d9a5cda118095c64a4",
+            "name": "Frekvens",
+            "kind": "translate",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "minimum": -0.8815999999999999,
+            "maximum": 0.8815999999999999,
+            "channel": 1,
+            "fine": 0,
+            "default": 0
+          }
+        ]
+      }
+    ],
+    "channel_rules": [
+      {
+        "id": "ffce2970fb6742ff95f23ed4e69addf3",
+        "channel": 1,
+        "target": "light:*",
+        "action": "steady",
+        "low": 0,
+        "high": 0,
+        "minimum": 0.0,
+        "maximum": 0.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "39660263aedd4b4aaeaff9647bfd58e6",
+        "channel": 1,
+        "target": "light:*",
+        "action": "strobe",
+        "low": 1,
+        "high": 255,
+        "minimum": 0.5,
+        "maximum": 15.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      }
+    ]
+  }
+}

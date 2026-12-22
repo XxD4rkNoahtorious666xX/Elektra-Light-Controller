@@ -55,16 +55,16 @@ def model_draft(data,old,name,channels,order,groups,usage,placements):
         for j,c in zip(order,channels) if j is not None))
     problems=tuple(x for x in placements if x[3])
     repeated=[r for r in ('Pan','Pan Fine','Tilt','Tilt Fine') if sum(c['role']==r for c in channels)>1]
-    if not name:level,message='warning','Oppgi modellnavn.'
-    elif name!=old and name in data['models']:level,message='error','Modellnavnet finnes allerede.'
-    elif not 1<=count<=512:level,message='error','Modellen må ha 1–512 kanaler.'
+    if not name:level,message='warning','Oppgi navn på DMX-profil.'
+    elif name!=old and name in data['models']:level,message='error','Navnet på DMX-profilen finnes allerede.'
+    elif not 1<=count<=512:level,message='error','DMX-profilen må ha 1–512 kanaler.'
     elif repeated:level,message='error','Maks én kanal per motorfunksjon: '+', '.join(repeated)
     elif problems:
         level,message='error',f'DMX-adresser må kontrolleres: {len(problems)} berørte armaturer. '+problems[0][0]+': '+problems[0][3]
     elif structural:
         level,message='warning','Kanalstruktur endret · kontroller scener, makroer, effekter og DMX-tabell før lagring.'
-    else:level,message='ok','Kanalstruktur uendret.' if old is not None else 'Ny modell · ikke lagret.'
-    return dict(name=name or 'Ny armaturmodell', count=count, fixtures=len(usage['fixtures']),
+    else:level,message='ok','Kanalstruktur uendret.' if old is not None else 'Ny DMX-profil · ikke lagret.'
+    return dict(name=name or 'Ny DMX-profil', count=count, fixtures=len(usage['fixtures']),
                 controls=sum(c['control_count'] for c in channels),groups=groups,
                 categories=cats, usage=(usage['scenes'],usage['macros'],usage['effects']),
                 rows=tuple((i+1,channel_name(c),c['role'],category(c),c['control_count'])
@@ -111,7 +111,7 @@ class ModelOverview(W.QWidget):
         self.setSizePolicy(W.QSizePolicy.Policy.Ignored,W.QSizePolicy.Policy.Preferred)
         layout=W.QVBoxLayout(self);layout.setContentsMargins(12,9,12,9);layout.setSpacing(4)
         self.title=OverviewLabel(self,19,bold=True);layout.addWidget(self.title)
-        self.subtitle=OverviewLabel(self,12,theme.MUTED);self.subtitle.value('Armaturmodell · DMX');layout.addWidget(self.subtitle)
+        self.subtitle=OverviewLabel(self,12,theme.MUTED);self.subtitle.value('DMX-profil · kanaloppsett');layout.addWidget(self.subtitle)
         metrics=W.QHBoxLayout();metrics.setContentsMargins(0,3,0,0);metrics.setSpacing(8)
         self.metrics=[]
         for text in ('DMX-KANALER','ARMATURER','KONTROLLER','MENYER'):
@@ -209,7 +209,7 @@ class ModelOverview(W.QWidget):
             for j in range(4):item.setToolTip(j,item.text(j))
             self.fixtures.addTopLevelItem(item)
         if not self.draft['placements']:
-            item=W.QTreeWidgetItem(['Ingen armaturer bruker modellen','','',''])
+            item=W.QTreeWidgetItem(['Ingen armaturer bruker DMX-profilen','','',''])
             self.fixtures.addTopLevelItem(item)
         self.fit_table(self.fixtures)
 

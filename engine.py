@@ -11,7 +11,8 @@ from room_aim import room_plan, fixture_calibration, solutions, current_physical
 class EngineMixin:
     def save(self,d,reset=True):
         if not self.dev_mode: raise PermissionError("Dev-mode kreves for å endre konfigurasjon")
-        validate(d['models'],d['fixtures']); validate_wled_devices(d); validate_scene_layout(d); validate_sequence_layout(d); tmp=DATA.with_suffix('.tmp'); tmp.write_text(json.dumps(d,ensure_ascii=False,indent=2),encoding='utf-8'); tmp.replace(DATA); self.data=d
+        validate(d['models'],d['fixtures']); validate_wled_devices(d); validate_scene_layout(d); validate_sequence_layout(d); prepare_visuals(d)
+        write_project_json(DATA,d); self.data=d
         self.sync_wled_workers()
         if reset:
             cache=getattr(self,"channel_cache",None)

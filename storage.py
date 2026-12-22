@@ -1,6 +1,6 @@
 """Project persistence shared by the native Qt UI and ELC runtime."""
 from core import *
-from model_exchange import validate_project_visuals
+from simulation_library import prepare_visuals, project_data_for_disk
 
 PROJECT_DIR=Path(__file__).resolve().parent
 SIMULATE=os.environ.get('ELC_SIMULATE')=='1'
@@ -20,7 +20,8 @@ ARTNET_CONFIG=ROOT/'artnet_config.json'
 def load():
     d=json.loads(DATA.read_text(encoding='utf-8')) if DATA.exists() else {'models':{},'fixtures':[]}
     d.setdefault('presets',{}); d.setdefault('show_buttons',[]); d.setdefault('scenes',{}); d.setdefault('model_groups',{})
-    d.setdefault('effects',{}); d.setdefault('wled_devices',[]); d.setdefault('model_visuals',{})
+    d.setdefault('effects',{}); d.setdefault('wled_devices',[])
+    prepare_visuals(d)
     for f in d['fixtures']: f.setdefault('id',uuid.uuid4().hex)
     validate_wled_devices(d); validate_scene_layout(d); validate_sequence_layout(d)
     repair_legacy_effects(d)
@@ -28,6 +29,10 @@ def load():
 
 
 def write_project_json(path,payload):
+    if isinstance(payload,dict) and payload.get('format')=='elektra-light-project':
+        payload=dict(payload,data=project_data_for_disk(payload['data']))
+    elif isinstance(payload,dict) and path.resolve()==DATA.resolve() and 'models' in payload:
+        payload=project_data_for_disk(payload)
     tmp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
     try:
         tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
@@ -53,7 +58,7 @@ def read_project(path):
         if not isinstance(model,list) or not 1<=len(model)<=512: raise ValueError('Ugyldig armaturmodell')
         for c in model:
             if not isinstance(c,dict) or not all(k in c for k in ('role','min','max','off')): raise ValueError('Ugyldig kanalmodell')
-    validate_project_visuals(d)
+    prepare_visuals(d)
     validate(d['models'],d['fixtures']); validate_wled_devices(d); validate_scene_layout(d); validate_sequence_layout(d)
     if snapshot is not None and (not isinstance(snapshot,dict) or not isinstance(snapshot.get('scene'),dict) or not isinstance(snapshot.get('saved'),str)):
         raise ValueError('Ugyldig lagret lysoppsett')

@@ -4,56 +4,10 @@ from storage import *
 from artnet import validate_artnet_config
 from ipaddress import IPv4Address
 from ui import widgets as q
-from ui.widgets import messagebox, colorchooser, filedialog
+from ui.widgets import messagebox, colorchooser
 
 
 class SettingsPages:
-    def project_payload(self):
-        return dict(format='elektra-light-project',version=1,
-                    data=copy.deepcopy(self.data),
-                    snapshot=json.loads(SHOW_SNAPSHOT.read_text(encoding='utf-8')) if SHOW_SNAPSHOT.exists() else None)
-
-
-    def export_project(self):
-        if not self.require_dev(): return
-        path=filedialog.asksaveasfilename(parent=self,title='Eksporter prosjekt',defaultextension='.elcproject',initialfile='Elektra.elcproject',filetypes=[('Elektra-prosjekt','*.elcproject'),('JSON','*.json')])
-        if not path: return
-        try:
-            target=Path(path)
-            if target.resolve() in (DATA.resolve(),SHOW_SNAPSHOT.resolve()): raise ValueError('Velg en separat prosjektfil.')
-            write_project_json(target,self.project_payload())
-        except Exception as e: return self.error(e)
-        messagebox.showinfo('Prosjekt eksportert',str(target),parent=self)
-
-
-    def import_project(self):
-        if not self.require_dev(): return
-        path=filedialog.askopenfilename(parent=self,title='Importer prosjekt',filetypes=[('Elektra-prosjekt','*.elcproject'),('JSON','*.json'),('Alle filer','*.*')])
-        if not path: return
-        try:
-            d,snapshot=read_project(Path(path))
-            if not messagebox.askyesno('Importer prosjekt',f"Importer {len(d['fixtures'])+len(d.get('wled_devices',[]))} armaturer og {len(d['show_buttons'])} showknapper?\n\nDette erstatter nåværende prosjekt og nullstiller lysutgangen. En sikkerhetskopi opprettes først.",parent=self): return
-            backup=ROOT/('backup_'+time.strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8]+'.elcproject')
-            write_project_json(backup,self.project_payload())
-            old_data=DATA.read_bytes() if DATA.exists() else None
-            old_snapshot=SHOW_SNAPSHOT.read_bytes() if SHOW_SNAPSHOT.exists() else None
-            self.zero(use_model_defaults=False)
-            try:
-                if snapshot is None: SHOW_SNAPSHOT.unlink(missing_ok=True)
-                else: write_project_json(SHOW_SNAPSHOT,snapshot)
-                self.save(d)
-                self.zero(use_model_defaults=False)
-            except Exception:
-                for target,old in ((DATA,old_data),(SHOW_SNAPSHOT,old_snapshot)):
-                    if old is None: target.unlink(missing_ok=True)
-                    else: target.write_bytes(old)
-                self.data=load(); self.sync_wled_workers()
-                raise
-            self.settings()
-            messagebox.showinfo('Prosjekt importert','Prosjektet er lastet inn.\nSikkerhetskopi: '+str(backup),parent=self)
-        except Exception as e: self.error(e)
-
-
     def api_button_fields(self,p,b):
         box=q.Frame(p,fg_color=theme.PANEL); box.pack(fill='x',padx=8,pady=8)
         q.Label(box,text='Ekstern styring',font=('Arial',16,'bold')).pack(anchor='w',padx=8,pady=(8,2))
@@ -320,8 +274,5 @@ class SettingsPages:
         self.artnet_settings(p)
         self.api_settings(p)
         self.web_settings(p)
-        self.btn(p,'Eksporter prosjekt',self.export_project,height=42)
-        self.btn(p,'Importer prosjekt',self.import_project,height=42)
-        q.Label(p,text='Import erstatter prosjektet. Eksport inkluderer lagrede oppsett, ikke aktive effekter.',wraplength=650).pack(pady=12)
 
 

@@ -1,0 +1,1147 @@
+{
+  "format": "elektra-3d-model",
+  "version": 1,
+  "profile": {
+    "id": "243743264ae24719bba91738ec4e2c6d",
+    "name": "UFO RGBW – intervallEKSEMPEL",
+    "shape": "custom",
+    "width": 100,
+    "length": 100,
+    "universe": 0,
+    "start": 1,
+    "channels": {
+      "pan": 0,
+      "pan_fine": 0,
+      "tilt": 0,
+      "tilt_fine": 0,
+      "dimmer": 0,
+      "red": 0,
+      "green": 0,
+      "blue": 0
+    },
+    "pan": {
+      "travel": 540,
+      "offset": 0,
+      "invert": false
+    },
+    "tilt": {
+      "travel": 270,
+      "offset": 0,
+      "invert": false
+    },
+    "parts": [
+      {
+        "id": "3d2400fe8a2448469a4e6606ad34b9d7",
+        "name": "Fast sokkel",
+        "kind": "polygon",
+        "parent": null,
+        "position": [
+          0.0,
+          0.0,
+          0.30000000000000004
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.12,
+          2.12,
+          0.6000000000000001
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": [],
+        "sides": 16,
+        "soft_edges": true
+      },
+      {
+        "id": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "name": "Hovedrotasjon",
+        "kind": "polygon",
+        "parent": "3d2400fe8a2448469a4e6606ad34b9d7",
+        "position": [
+          0.0,
+          0.0,
+          0.788
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.144,
+          2.144,
+          0.9359999999999999
+        ],
+        "color": "#34363b",
+        "optical": false,
+        "motions": [
+          {
+            "id": "05f96abb590f495db6819d98f725179b",
+            "name": "Hovedrotasjon",
+            "kind": "spin",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "minimum": -180.0,
+            "maximum": 180.0,
+            "channel": 1,
+            "fine": 0,
+            "default": 32768
+          }
+        ],
+        "sides": 6,
+        "soft_edges": true
+      },
+      {
+        "id": "efc751dcd3b348978ce6b8ffb43b0239",
+        "name": "Sekskantet lokk",
+        "kind": "polygon",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          0.0,
+          0.0,
+          0.48
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.2640000000000002,
+          2.2640000000000002,
+          0.22400000000000003
+        ],
+        "color": "#484a4e",
+        "optical": false,
+        "motions": [],
+        "sides": 6,
+        "soft_edges": true
+      },
+      {
+        "id": "e48ed2ef19d949e49d6e73584175013e",
+        "name": "Roterende midtplate",
+        "kind": "polygon",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          0.0,
+          0.0,
+          0.7040000000000001
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.2400000000000002,
+          1.2400000000000002,
+          0.24
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": [
+          {
+            "id": "17b57246475b410789fee4fdfbda7fd2",
+            "name": "Rotasjon midten",
+            "kind": "spin",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "minimum": -360.0,
+            "maximum": 360.0,
+            "channel": 3,
+            "fine": 0,
+            "default": 32768
+          }
+        ],
+        "sides": 16,
+        "soft_edges": true
+      },
+      {
+        "id": "e41f4460e62040ae92d8f51d9cd3054d",
+        "name": "Midtlinse 1",
+        "kind": "polygon",
+        "parent": "e48ed2ef19d949e49d6e73584175013e",
+        "position": [
+          0.21722320318050745,
+          0.2172232031805074,
+          0.16000000000000003
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.36000000000000004,
+          0.36000000000000004,
+          0.096
+        ],
+        "color": "#ac55ff",
+        "optical": true,
+        "motions": [],
+        "sides": 10,
+        "light_group": "center",
+        "soft_edges": true
+      },
+      {
+        "id": "85be0940451f483dafdf63d394a17653",
+        "name": "Midtlinse 2",
+        "kind": "polygon",
+        "parent": "e48ed2ef19d949e49d6e73584175013e",
+        "position": [
+          -0.2172232031805074,
+          0.21722320318050745,
+          0.16000000000000003
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.36000000000000004,
+          0.36000000000000004,
+          0.096
+        ],
+        "color": "#ac55ff",
+        "optical": true,
+        "motions": [],
+        "sides": 10,
+        "light_group": "center",
+        "soft_edges": true
+      },
+      {
+        "id": "4598bbcc7fda4eb2aae61725b31d1bff",
+        "name": "Midtlinse 3",
+        "kind": "polygon",
+        "parent": "e48ed2ef19d949e49d6e73584175013e",
+        "position": [
+          -0.21722320318050745,
+          -0.2172232031805074,
+          0.16000000000000003
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.36000000000000004,
+          0.36000000000000004,
+          0.096
+        ],
+        "color": "#ac55ff",
+        "optical": true,
+        "motions": [],
+        "sides": 10,
+        "light_group": "center",
+        "soft_edges": true
+      },
+      {
+        "id": "af1c27d282ac408b8d0cac66a34bfb4e",
+        "name": "Midtlinse 4",
+        "kind": "polygon",
+        "parent": "e48ed2ef19d949e49d6e73584175013e",
+        "position": [
+          0.21722320318050736,
+          -0.21722320318050745,
+          0.16000000000000003
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.36000000000000004,
+          0.36000000000000004,
+          0.096
+        ],
+        "color": "#ac55ff",
+        "optical": true,
+        "motions": [],
+        "sides": 10,
+        "light_group": "center",
+        "soft_edges": true
+      },
+      {
+        "id": "fd407fc87c0b486485793ffa4abe01d5",
+        "name": "Sidemotor 1",
+        "kind": "group",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          0.8244561844027856,
+          0.4759999999999998,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          -60.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08000000000000002,
+          0.08000000000000002,
+          0.08000000000000002
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": [
+          {
+            "id": "0c22d990e4584aa39265b43d5556f9f3",
+            "name": "Sidemotor 1",
+            "kind": "rotate",
+            "axis": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "minimum": -80.0,
+            "maximum": 80.0,
+            "channel": 4,
+            "fine": 0,
+            "default": 32768
+          }
+        ]
+      },
+      {
+        "id": "d4217f8b76044182a8c621f05cb0894d",
+        "name": "Halvsirkel 1",
+        "kind": "semicircle",
+        "parent": "fd407fc87c0b486485793ffa4abe01d5",
+        "position": [
+          0.0,
+          0.336,
+          -0.1
+        ],
+        "rotation": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.7280000000000001,
+          0.36400000000000005,
+          0.672
+        ],
+        "color": "#292b2e",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "02f4feb7271a41c3826c959b43a4e774",
+        "name": "Sidelinse 1",
+        "kind": "polygon",
+        "parent": "fd407fc87c0b486485793ffa4abe01d5",
+        "position": [
+          0.0,
+          0.35200000000000004,
+          0.1456
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.44800000000000006,
+          0.44800000000000006,
+          0.128
+        ],
+        "color": "#21c9ff",
+        "optical": true,
+        "motions": [],
+        "sides": 12,
+        "light_group": "outer",
+        "soft_edges": true
+      },
+      {
+        "id": "215fad3be7e5466fa78bb35fc4419d38",
+        "name": "Fast sidelys 1",
+        "kind": "group",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          5.829318763941402e-17,
+          0.952,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08000000000000002,
+          0.08000000000000002,
+          0.08000000000000002
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "98e4753d974f4f34a55eb20d222a66be",
+        "name": "Halvsirkel 2",
+        "kind": "semicircle",
+        "parent": "215fad3be7e5466fa78bb35fc4419d38",
+        "position": [
+          0.0,
+          0.336,
+          -0.1
+        ],
+        "rotation": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.7280000000000001,
+          0.36400000000000005,
+          0.672
+        ],
+        "color": "#292b2e",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "0e27405f57c146ffb33f152181a54eee",
+        "name": "Sidelinse 2",
+        "kind": "polygon",
+        "parent": "215fad3be7e5466fa78bb35fc4419d38",
+        "position": [
+          0.0,
+          0.35200000000000004,
+          0.1456
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.44800000000000006,
+          0.44800000000000006,
+          0.128
+        ],
+        "color": "#21c9ff",
+        "optical": true,
+        "motions": [],
+        "sides": 12,
+        "light_group": "outer",
+        "soft_edges": true
+      },
+      {
+        "id": "5bf1a345d08249bab19a808e3be12b61",
+        "name": "Sidemotor 2",
+        "kind": "group",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          -0.8244561844027856,
+          0.4759999999999998,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          60.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08000000000000002,
+          0.08000000000000002,
+          0.08000000000000002
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": [
+          {
+            "id": "d9573c8b2dbe4ad6914191423647c23b",
+            "name": "Sidemotor 2",
+            "kind": "rotate",
+            "axis": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "minimum": -80.0,
+            "maximum": 80.0,
+            "channel": 5,
+            "fine": 0,
+            "default": 32768
+          }
+        ]
+      },
+      {
+        "id": "07a09e2a86c6455ebf8ab2447c0a7a08",
+        "name": "Halvsirkel 3",
+        "kind": "semicircle",
+        "parent": "5bf1a345d08249bab19a808e3be12b61",
+        "position": [
+          0.0,
+          0.336,
+          -0.1
+        ],
+        "rotation": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.7280000000000001,
+          0.36400000000000005,
+          0.672
+        ],
+        "color": "#292b2e",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "70714b7235de4adfbdf31fd400827468",
+        "name": "Sidelinse 3",
+        "kind": "polygon",
+        "parent": "5bf1a345d08249bab19a808e3be12b61",
+        "position": [
+          0.0,
+          0.35200000000000004,
+          0.1456
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.44800000000000006,
+          0.44800000000000006,
+          0.128
+        ],
+        "color": "#21c9ff",
+        "optical": true,
+        "motions": [],
+        "sides": 12,
+        "light_group": "outer",
+        "soft_edges": true
+      },
+      {
+        "id": "3e2611dc911042609023b1c31b55b8f5",
+        "name": "Fast sidelys 2",
+        "kind": "group",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          -0.8244561844027856,
+          -0.4760000000000001,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          120.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08000000000000002,
+          0.08000000000000002,
+          0.08000000000000002
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "af2aa3a80f1442c6b801d20d3f02dc02",
+        "name": "Halvsirkel 4",
+        "kind": "semicircle",
+        "parent": "3e2611dc911042609023b1c31b55b8f5",
+        "position": [
+          0.0,
+          0.336,
+          -0.1
+        ],
+        "rotation": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.7280000000000001,
+          0.36400000000000005,
+          0.672
+        ],
+        "color": "#292b2e",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "50388f50b8f44f068062335799c2c0ba",
+        "name": "Sidelinse 4",
+        "kind": "polygon",
+        "parent": "3e2611dc911042609023b1c31b55b8f5",
+        "position": [
+          0.0,
+          0.35200000000000004,
+          0.1456
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.44800000000000006,
+          0.44800000000000006,
+          0.128
+        ],
+        "color": "#21c9ff",
+        "optical": true,
+        "motions": [],
+        "sides": 12,
+        "light_group": "outer",
+        "soft_edges": true
+      },
+      {
+        "id": "5830de315d1d4bdd8748f650e8108e4a",
+        "name": "Sidemotor 3",
+        "kind": "group",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          -1.7487956291824202e-16,
+          -0.952,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          180.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08000000000000002,
+          0.08000000000000002,
+          0.08000000000000002
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": [
+          {
+            "id": "f95f88bc6d2042d084555f726e67a3a2",
+            "name": "Sidemotor 3",
+            "kind": "rotate",
+            "axis": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "minimum": -80.0,
+            "maximum": 80.0,
+            "channel": 6,
+            "fine": 0,
+            "default": 32768
+          }
+        ]
+      },
+      {
+        "id": "e267f64f7767456d8df695e06c3082f6",
+        "name": "Halvsirkel 5",
+        "kind": "semicircle",
+        "parent": "5830de315d1d4bdd8748f650e8108e4a",
+        "position": [
+          0.0,
+          0.336,
+          -0.1
+        ],
+        "rotation": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.7280000000000001,
+          0.36400000000000005,
+          0.672
+        ],
+        "color": "#292b2e",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "1788e75150a44a669c0848ba7b6b19b4",
+        "name": "Sidelinse 5",
+        "kind": "polygon",
+        "parent": "5830de315d1d4bdd8748f650e8108e4a",
+        "position": [
+          0.0,
+          0.35200000000000004,
+          0.1456
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.44800000000000006,
+          0.44800000000000006,
+          0.128
+        ],
+        "color": "#21c9ff",
+        "optical": true,
+        "motions": [],
+        "sides": 12,
+        "light_group": "outer",
+        "soft_edges": true
+      },
+      {
+        "id": "09bacb3ba01b4d7daad65b16f0d56b97",
+        "name": "Fast sidelys 3",
+        "kind": "group",
+        "parent": "88e772bfbea74fe8af7d2c5bf1b49c19",
+        "position": [
+          0.8244561844027853,
+          -0.47600000000000037,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          240.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.08000000000000002,
+          0.08000000000000002,
+          0.08000000000000002
+        ],
+        "color": "#25272b",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "b11898ff749b42a2a7eed4c8c7ecc646",
+        "name": "Halvsirkel 6",
+        "kind": "semicircle",
+        "parent": "09bacb3ba01b4d7daad65b16f0d56b97",
+        "position": [
+          0.0,
+          0.336,
+          -0.1
+        ],
+        "rotation": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.7280000000000001,
+          0.36400000000000005,
+          0.672
+        ],
+        "color": "#292b2e",
+        "optical": false,
+        "motions": []
+      },
+      {
+        "id": "b51dea6e910946adbfc25ec9f8e1c244",
+        "name": "Sidelinse 6",
+        "kind": "polygon",
+        "parent": "09bacb3ba01b4d7daad65b16f0d56b97",
+        "position": [
+          0.0,
+          0.35200000000000004,
+          0.1456
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          0.44800000000000006,
+          0.44800000000000006,
+          0.128
+        ],
+        "color": "#21c9ff",
+        "optical": true,
+        "motions": [],
+        "sides": 12,
+        "light_group": "outer",
+        "soft_edges": true
+      }
+    ],
+    "light_groups": [
+      {
+        "id": "center",
+        "name": "Midtlys RGBW",
+        "channels": {
+          "dimmer": 7,
+          "red": 9,
+          "green": 10,
+          "blue": 11,
+          "white": 12
+        },
+        "defaults": {
+          "dimmer": 255,
+          "red": 145,
+          "green": 12,
+          "blue": 255,
+          "white": 0
+        }
+      },
+      {
+        "id": "outer",
+        "name": "Sidelys RGBW",
+        "channels": {
+          "dimmer": 7,
+          "red": 13,
+          "green": 14,
+          "blue": 15,
+          "white": 16
+        },
+        "defaults": {
+          "dimmer": 255,
+          "red": 0,
+          "green": 190,
+          "blue": 255,
+          "white": 0
+        }
+      }
+    ],
+    "channel_rules": [
+      {
+        "id": "64682b70104c4b04b21e36cfd151d36d",
+        "channel": 3,
+        "target": "motion:17b57246475b410789fee4fdfbda7fd2",
+        "action": "angle",
+        "low": 0,
+        "high": 127,
+        "minimum": 0.0,
+        "maximum": 360.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "740e3f0c1d3142fcaa4344e43292b14a",
+        "channel": 3,
+        "target": "motion:17b57246475b410789fee4fdfbda7fd2",
+        "action": "spin",
+        "low": 128,
+        "high": 191,
+        "minimum": 0.0,
+        "maximum": -360.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "92b90cf9481b486fa4ff8f8fe478a4df",
+        "channel": 3,
+        "target": "motion:17b57246475b410789fee4fdfbda7fd2",
+        "action": "spin",
+        "low": 192,
+        "high": 255,
+        "minimum": 0.0,
+        "maximum": 360.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "912963d00e1f4ed59f3bb46caadf0cf4",
+        "channel": 8,
+        "target": "light:*",
+        "action": "steady",
+        "low": 0,
+        "high": 0,
+        "minimum": 0.0,
+        "maximum": 0.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "ea9a3c5c38f64cd8bcaad2fdb3381707",
+        "channel": 8,
+        "target": "light:*",
+        "action": "strobe",
+        "low": 1,
+        "high": 255,
+        "minimum": 0.5,
+        "maximum": 15.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "623b5e5b23b14c8b8372529420ea468c",
+        "channel": 19,
+        "target": "motion:0c22d990e4584aa39265b43d5556f9f3",
+        "action": "random_angle",
+        "low": 128,
+        "high": 255,
+        "minimum": -80.0,
+        "maximum": 80.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.5
+      },
+      {
+        "id": "03b817008c1844d3ac97fc22ffb80a60",
+        "channel": 19,
+        "target": "motion:d9573c8b2dbe4ad6914191423647c23b",
+        "action": "random_angle",
+        "low": 128,
+        "high": 255,
+        "minimum": -80.0,
+        "maximum": 80.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.5
+      },
+      {
+        "id": "d615f850d40c46168cd8831b558d51b6",
+        "channel": 19,
+        "target": "motion:f95f88bc6d2042d084555f726e67a3a2",
+        "action": "random_angle",
+        "low": 128,
+        "high": 255,
+        "minimum": -80.0,
+        "maximum": 80.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.5
+      },
+      {
+        "id": "b6cdce466f034336ab32dcb60bea4460",
+        "channel": 19,
+        "target": "light:center",
+        "action": "random_color",
+        "low": 128,
+        "high": 255,
+        "minimum": 0.5,
+        "maximum": 4.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      },
+      {
+        "id": "0521aa851f2848bfbdd086d6917e2d91",
+        "channel": 19,
+        "target": "light:outer",
+        "action": "random_color",
+        "low": 128,
+        "high": 255,
+        "minimum": 0.5,
+        "maximum": 4.0,
+        "colors": [
+          "#ffffff",
+          "#ff0000",
+          "#00ff00",
+          "#0000ff",
+          "#ffcc00",
+          "#ff00ff",
+          "#00ffff"
+        ],
+        "rate": 1.0
+      }
+    ]
+  }
+}

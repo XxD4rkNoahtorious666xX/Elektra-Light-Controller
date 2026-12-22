@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert len(entries)==6,len(entries)
     wanted=[142,13,93,231,0,42]
     for entry,value in zip(entries,wanted):entry.setText(str(value))
-    button(w,'Lagre modell').click();spin(300)
+    button(w,'Lagre DMX-profil').click();spin(300)
     assert not errors,errors
     assert [c['off'] for c in load()['models']['Spot']]==wanted
     assert 'Fest' in w.data['scenes']

@@ -232,6 +232,71 @@ class _Layout:
         self.content.updateGeometry()
 
 
+def _wheel_destination(widget):
+    """Return (block value editing, destination) for a wheel receiver.
+
+    Walk actual Qt widget parents, including a spinbox's internal line edit.
+    A popup/list/table or scrollbar keeps its own native scrolling. On model
+    editor pages raw Qt value controls are protected as well as q.OptionMenu.
+    Existing explicit wheel protection also works outside the editor.
+    """
+    if not isinstance(widget,W.QWidget):
+        return False,None
+    explicit=False
+    value_control=False
+    guarded_page=False
+    destination=None
+    cursor=widget
+    while cursor is not None:
+        # An open selection list is an actual scroll area, not a value field.
+        if isinstance(cursor,(W.QAbstractItemView,W.QScrollBar)):
+            return False,None
+        guarded_page=guarded_page or getattr(cursor,'_elc_value_wheel_guard',False)
+        explicit=explicit or getattr(cursor,'_no_wheel',False)
+        value_control=value_control or isinstance(cursor,(W.QComboBox,W.QAbstractSpinBox,W.QSlider,W.QDial,W.QLineEdit))
+        if isinstance(cursor,W.QScrollArea) and destination is None:
+            destination=cursor
+        if destination is None:
+            proxy=cursor.graphicsProxyWidget()
+            if proxy is not None and proxy.scene() is not None:
+                destination=next((view for view in proxy.scene().views()
+                                  if getattr(view,'_elc_control_canvas',False)),None)
+        # Never route input from a separate dialog/popup back to the editor.
+        if cursor.isWindow():break
+        cursor=cursor.parentWidget()
+    return explicit or (guarded_page and value_control),destination
+
+
+def _route_value_wheel(widget,event):
+    protected,target=_wheel_destination(widget)
+    if not protected:return False
+    if target is not None:
+        # Set scroll bars directly, so neither a native spinbox nor a graphics
+        # proxy can receive the wheel a second time. Pixel deltas support
+        # trackpads; accumulate sub-step angle deltas instead of dropping them.
+        pixels=event.pixelDelta()
+        angles=event.angleDelta()
+        if not pixels.isNull():
+            deltas=(pixels.x(),pixels.y())
+            target._elc_wheel_remainder=(0.,0.)
+        else:
+            deltas=(angles.x(),angles.y())
+        remainder=list(getattr(target,'_elc_wheel_remainder',(0.,0.)))
+        bars=(target.horizontalScrollBar(),target.verticalScrollBar())
+        for axis,bar in enumerate(bars):
+            if not deltas[axis]:continue
+            if not pixels.isNull():
+                delta=float(deltas[axis])
+            else:
+                delta=deltas[axis]/120*bar.singleStep()*3+remainder[axis]
+            step=int(delta)
+            remainder[axis]=delta-step
+            bar.setValue(bar.value()-step)
+        target._elc_wheel_remainder=tuple(remainder)
+    event.accept()
+    return True
+
+
 class _Router(C.QObject):
     """Native event filter for page hotkeys, Flash and curve dragging."""
     def __init__(self,app):
@@ -267,25 +332,8 @@ class _Router(C.QObject):
         elif ty==E.KeyRelease:
             key=chr(event.key()) if int(Qt.Key.Key_0)<=event.key()<=int(Qt.Key.Key_9) else event.text() or str(event.key()); local=["<KeyRelease>"]
             if _valid(root) and not event.isAutoRepeat(): root._global_event("<KeyRelease>",SimpleNamespace(keysym=key))
-        elif ty==E.Wheel and getattr(obj,"_no_wheel",False):
-            cursor=obj.parentWidget()
-            while cursor is not None:
-                if isinstance(cursor,W.QScrollArea):
-                    sb=cursor.verticalScrollBar()
-                    amount=event.angleDelta().y()
-                    sb.setValue(sb.value()-int(amount/120*sb.singleStep()*3))
-                    break
-                # Free-layout cards are embedded in graphics proxies rather
-                # than QWidget scroll areas; wheel input still scrolls, not DMX.
-                proxy=cursor.graphicsProxyWidget() if isinstance(cursor,W.QWidget) else None
-                if proxy is not None and proxy.scene() is not None:
-                    view=next((v for v in proxy.scene().views() if getattr(v,'_elc_control_canvas',False)),None)
-                    if view is not None:
-                        sb=view.verticalScrollBar()
-                        sb.setValue(sb.value()-int(event.angleDelta().y()/120*sb.singleStep()*3))
-                        break
-                cursor=cursor.parentWidget()
-            return True
+        elif ty==E.Wheel:
+            return _route_value_wheel(obj,event)
         else: return False
         xy=event.position() if ty in (E.MouseButtonPress,E.MouseButtonRelease,E.MouseMove) else None
         e=SimpleNamespace(widget=obj,keysym=key,x=int(xy.x()) if xy else 0,y=int(xy.y()) if xy else 0,

@@ -930,8 +930,8 @@
           "target": 6,
           "lo": 1,
           "hi": 255,
-          "hz_lo": 1.0,
-          "hz_hi": 20.0
+          "hz_lo": 0.1,
+          "hz_hi": 10.0
         }
       },
       {
@@ -10595,7 +10595,7 @@
     {
       "id": "278b2afb4a354a339cc811633c29384f",
       "name": "Test",
-      "host": "192.168.68.101",
+      "host": "192.168.68.106",
       "mac": "b0cbd8c2fe58"
     }
   ],
@@ -10692,8 +10692,8 @@
       }
     }
   },
-  "model_visuals": {
-    "Standard (med led-ring)": {
+  "simulation_library": {
+    "a7b345ff1eaf38fb5cd7b439006db979a6f7d9310a11d050ceb994763660e909": {
       "id": "74e5b7f319604645966ef298d279fcc4",
       "name": "Standard movinghead",
       "shape": "spot",
@@ -10722,7 +10722,7 @@
         "invert": false
       }
     },
-    "Strobe": {
+    "f05df629b0738b9b259cea10b0b01169842f32398e1c8e1a1e934679ec7a4ecd": {
       "id": "0abf6ad3c98b4ede9348b2a42201b3f2",
       "name": "Strobe ved bar 2",
       "shape": "custom",
@@ -11351,9 +11351,9 @@
         }
       ]
     },
-    "UFO": {
+    "fac6afe7aedb21e58cc8189da86acd27652fc4d663fafb2d5cef02c102fc01ed": {
       "id": "37d42466288f4307adfb521e13870747",
-      "name": "UFO RGBW – Avrundet",
+      "name": "UFO",
       "shape": "custom",
       "width": 100,
       "length": 100,
@@ -11761,7 +11761,7 @@
           "size": [
             0.448,
             0.448,
-            0.03
+            0.05
           ],
           "color": "#21c9ff",
           "optical": true,
@@ -11851,7 +11851,7 @@
           "size": [
             0.448,
             0.448,
-            0.03
+            0.05
           ],
           "color": "#21c9ff",
           "optical": true,
@@ -11957,7 +11957,7 @@
           "size": [
             0.448,
             0.448,
-            0.03
+            0.05
           ],
           "color": "#21c9ff",
           "optical": true,
@@ -12047,7 +12047,7 @@
           "size": [
             0.448,
             0.448,
-            0.03
+            0.05
           ],
           "color": "#21c9ff",
           "optical": true,
@@ -12153,7 +12153,7 @@
           "size": [
             0.448,
             0.448,
-            0.03
+            0.05
           ],
           "color": "#21c9ff",
           "optical": true,
@@ -12243,7 +12243,7 @@
           "size": [
             0.448,
             0.448,
-            0.03
+            0.05
           ],
           "color": "#21c9ff",
           "optical": true,
@@ -12290,35 +12290,155 @@
             "white": 0
           }
         }
+      ],
+      "channel_rules": [
+        {
+          "id": "f1a40a54638643bd9214d830154116f6",
+          "channel": 8,
+          "target": "light:*",
+          "action": "steady",
+          "low": 0,
+          "high": 0,
+          "minimum": 0.0,
+          "maximum": 0.0,
+          "colors": [
+            "#ffffff",
+            "#ff0000",
+            "#00ff00",
+            "#0000ff",
+            "#ffcc00",
+            "#ff00ff",
+            "#00ffff"
+          ],
+          "rate": 1.0
+        },
+        {
+          "id": "b17f1a9f9e3f47e3b15400c8d75bbbf7",
+          "channel": 8,
+          "target": "light:*",
+          "action": "strobe",
+          "low": 1,
+          "high": 255,
+          "minimum": 0.1,
+          "maximum": 10.0,
+          "colors": [
+            "#ffffff",
+            "#ff0000",
+            "#00ff00",
+            "#0000ff",
+            "#ffcc00",
+            "#ff00ff",
+            "#00ffff"
+          ],
+          "rate": 1.0
+        },
+        {
+          "id": "9f1832b2d3dd4b00b28f9d52eb4c205a",
+          "channel": 3,
+          "target": "motion:17b57246475b410789fee4fdfbda7fd2",
+          "action": "angle",
+          "low": 0,
+          "high": 128,
+          "minimum": 0.0,
+          "maximum": 360.0,
+          "colors": [
+            "#ffffff",
+            "#ff0000",
+            "#00ff00",
+            "#0000ff",
+            "#ffcc00",
+            "#ff00ff",
+            "#00ffff"
+          ],
+          "rate": 1.0
+        },
+        {
+          "id": "d7f6a20b6b8044eeb4512a497f809b1a",
+          "channel": 3,
+          "target": "motion:17b57246475b410789fee4fdfbda7fd2",
+          "action": "spin",
+          "low": 129,
+          "high": 192,
+          "minimum": 0.0,
+          "maximum": 360.0,
+          "colors": [
+            "#ffffff",
+            "#ff0000",
+            "#00ff00",
+            "#0000ff",
+            "#ffcc00",
+            "#ff00ff",
+            "#00ffff"
+          ],
+          "rate": 1.0
+        },
+        {
+          "id": "6edc2138e5b741c2a9fb39dcca7ed36d",
+          "channel": 3,
+          "target": "motion:17b57246475b410789fee4fdfbda7fd2",
+          "action": "spin",
+          "low": 193,
+          "high": 255,
+          "minimum": 0.0,
+          "maximum": -360.0,
+          "colors": [
+            "#ffffff",
+            "#ff0000",
+            "#00ff00",
+            "#0000ff",
+            "#ffcc00",
+            "#ff00ff",
+            "#00ffff"
+          ],
+          "rate": 1.0
+        }
       ]
+    }
+  },
+  "simulation_links": {
+    "Standard (med led-ring)": {
+      "simulation": "a7b345ff1eaf38fb5cd7b439006db979a6f7d9310a11d050ceb994763660e909",
+      "channels": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4
+      }
+    },
+    "Strobe": {
+      "simulation": "f05df629b0738b9b259cea10b0b01169842f32398e1c8e1a1e934679ec7a4ecd",
+      "channels": {
+        "1": 1,
+        "2": 2
+      }
     },
     "Standard": {
-      "id": "74e5b7f319604645966ef298d279fcc4",
-      "name": "Standard movinghead",
-      "shape": "spot",
-      "width": 100,
-      "length": 100,
-      "universe": 0,
-      "start": 1,
+      "simulation": "a7b345ff1eaf38fb5cd7b439006db979a6f7d9310a11d050ceb994763660e909",
       "channels": {
-        "pan": 1,
-        "pan_fine": 2,
-        "tilt": 3,
-        "tilt_fine": 4,
-        "dimmer": 0,
-        "red": 0,
-        "green": 0,
-        "blue": 0
-      },
-      "pan": {
-        "travel": 540,
-        "offset": 0,
-        "invert": false
-      },
-      "tilt": {
-        "travel": 270,
-        "offset": 270,
-        "invert": false
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4
+      }
+    },
+    "UFO": {
+      "simulation": "fac6afe7aedb21e58cc8189da86acd27652fc4d663fafb2d5cef02c102fc01ed",
+      "channels": {
+        "1": 1,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "10": 10,
+        "11": 11,
+        "12": 12,
+        "13": 13,
+        "14": 14,
+        "15": 15,
+        "16": 16
       }
     }
   }

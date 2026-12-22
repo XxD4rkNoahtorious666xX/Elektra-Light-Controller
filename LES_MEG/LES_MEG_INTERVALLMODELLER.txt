@@ -1,0 +1,59 @@
+ELC+ – Støtte for intervallmodeller fra Movinghead Simulator
+==========================================================
+
+Oppdatering til eksisterende ELC+ (PySide6), ikke en ny installasjon.
+Kompatibel med .elcmodel schema 1 fra Simulator v0.3.6/v0.3.7.
+
+INSTALLASJON
+1. Ta sikkerhetskopi av ELC+-prosjektmappen.
+2. Pakk ut ZIP-filen. Kopier de fem Python-filene i roten inn i
+   ELC+-prosjektmappen, og erstatt eksisterende filer med samme navn.
+3. Kopier de to Python-filene i ui/ til din eksisterende ui/-mappe.
+4. Valgfritt: kopier tests/ for å kjøre nye regresjonstester.
+5. Start ELC+ fra kildekoden. Bygg på nytt med eksisterende
+   byggeskript dersom du bruker installert EXE.
+
+Denne oppdateringen erstatter ikke theme.py, control.py, main_window.py,
+engine.py, strobe_preview.py, installasjonsfiler, data.json eller scener.
+Behold tidligere oppdateringer for kanalstyringen og oppstart i av-posisjon.
+
+IMPORT
+- Eksporter modellen som .elcmodel fra Movinghead Simulator.
+- I ELC+: Armaturmodeller -> Importer 3D-modell (eller Bytt 3D-modell).
+- Armaturmodellen i ELC+ må ha minst like mange relative DMX-kanaler
+  som modellen bruker. Kontroller at kanalrekkefølgen stemmer.
+- Når du flytter kanalverdier i ELC+, leser kortet de utgående DMX-verdiene
+  på den aktuelle armaturens adresse og evaluerer intervallene automatisk.
+- Modeller med intervaller lagres sammen med prosjektet.
+- Ved endring av kanalrekkefølgen følger kanalintervallene med. Hvis en
+  kanal er i bruk, kan den ikke slettes uten at 3D-modellen korrigeres.
+
+FUNKSJONER
+Vinkel, kontinuerlig rotasjon (inkludert negativ retning), hold, lineær
+bevegelse, tilfeldig vinkel, fast farge, diskret/roterende fargehjul,
+tilfeldig farge, dimmer, blackout, kontinuerlig lys og strobe.
+Hver armatur har sin egen tilstand. Eksisterende RGBW-grupper beholdes.
+Uten aktiv regel brukes normal DMX-mapping. Siste aktive intervallregel
+for samme mål/egenskap vinner, som i simulatoren.
+
+Strobeintervallene bruker ELC+s eksisterende visningsfrekvens og korte
+40 ms-pulser, med samme puls til lys og ramme. Høyreklikk på kortet for
+rask visning. Standard/maks følger ELC+s strobe_preview.py. Aktiv
+importert shutterregel vinner over ELCs manuelle strobe-kobling for
+samme lysmål; det unngår at lyset blir blinkmodulert to ganger.
+Fysisk DMX, effektprogrammering og kanalroller endres ikke.
+
+EKSEMPLER (tests/eksempelmodeller)
+De tre faktiske eksporter fra Simulator v0.3.6 følger med til testing:
+- Strobe ved bar: 2 kanaler.
+- Movinghead fargehjul: 7 kanaler.
+- UFO RGBW: 19 kanaler.
+Intervallgrenser i eksempelmodellene er simuleringsforslag, ikke
+verifiserte DMX-spesifikasjoner for fysisk utstyr.
+
+TESTING
+41 automatiske tester bestått (7 nye, 34 eksisterende).
+Inkluderer import/eksport, prosjektlagring, kanalremapping, vinkel/spin,
+fargehjul, RGBW, strobe, ramme og oppstart i av-posisjon.
+PySide6 var ikke tilgjengelig i testmiljøet, derfor er grafisk
+visning og rendering på Windows/macOS ikke kjørt her.

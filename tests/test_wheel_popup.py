@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as temp:
     button('#FFFFFF').click()
     colorchooser.askcolor=orig;spin(120);shot('mapping')
     previous=copy.deepcopy(w.data['scenes']);state=w.states
-    button('Lagre modell').click();spin(250)
+    button('Lagre DMX-profil').click();spin(250)
     assert w.current_page=='Armaturmodeller',w.current_page
     assert load()['models']['Spot'][3]['wheel_colors']==[dict(lo=20,hi=29,color='#123456')]
     assert w.data['scenes']==previous and w.states is state

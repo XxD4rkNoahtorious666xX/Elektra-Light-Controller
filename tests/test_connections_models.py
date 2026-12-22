@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as directory:
     def visible(cls):
         return [x for x in w.findChildren(cls) if q._valid(x) and x.isVisible()]
     def edits():
-        return [x for x in visible(q.Button) if x.text()=='Rediger modell']
+        return [x for x in visible(q.Button) if x.text()=='Rediger DMX-profil']
     spin()
     assert not any(x.text()=='Tilkoblinger' for x in visible(q.Button))
     w.dev_mode=True; w.rebuild_nav(); w.models(); spin()

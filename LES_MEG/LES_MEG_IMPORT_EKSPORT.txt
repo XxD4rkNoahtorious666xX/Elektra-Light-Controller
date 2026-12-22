@@ -1,0 +1,54 @@
+ELC+ – Egen Import / eksport-side
+================================
+
+OPPDATERING
+Dette er en oppdateringspakke for ELC+ (PySide6). Bruk den sammen med
+den tidligere oppdateringen for intervallmodeller fra Movinghead
+Simulator v0.3.6/v0.3.7.
+
+1. Ta sikkerhetskopi av ELC+-prosjektmappen.
+2. Pakk ut ZIP-filen.
+3. Kopier mappen ui/ til din eksisterende ELC+-prosjektmappe, slå sammen
+   mappene og erstatt de fire Python-filene i pakken med samme navn.
+   import_export.py er en ny fil.
+4. Valgfritt: kopier tests/ til prosjektmappen.
+5. Start ELC+ fra kildekoden. Hvis du bruker installert EXE, bygg den
+   på nytt med ditt eksisterende byggeskript.
+
+Bruk samme theme.py, engine.py, model_exchange.py, rig_model.py,
+channel_effects.py og eksisterende 3D-visualisering som før.
+Oppdateringen endrer ikke data.json, kanalstyring, strobeinnstillinger,
+oppstart i av-posisjon, scener eller byggfiler.
+
+NY SIDE
+I Dev-mode finner du Import / eksport under SYSTEM i venstremenyen.
+
+Hele prosjektet:
+- Importer .elcproject (eller eksisterende prosjekt-JSON).
+- Eksporter hele det lagrede prosjektet, inkludert simuleringene.
+- Den tidligere importprosedyren beholdes: bekreft, ta sikkerhetskopi,
+  nullstill lysutgangen og last inn valgt prosjekt.
+- Prosjektknappene er flyttet fra Innstillinger.
+
+Armatursimuleringer:
+- Søk etter en armaturmodell i listen.
+- Importer eller bytt en .elcmodel-fil fra Movinghead Simulator.
+- Eksporter en tilknyttet simulering som .elcmodel tilbake til simulatoren.
+- Fjern en simulering hvis du vil tilbake til standardvisningen.
+- Simuleringen knyttes til armaturmodellen, og alle armaturer av samme
+  type får samme 3D-modell. Eksport er tilgjengelig for importerte
+  simuleringer; standardvisningen uten modell har ingen .elcmodel-fil.
+- Kanalintervaller, bevegelsesregler, geometri, lysgrupper og relative
+  DMX-koblinger følger med i eksporten. Fysisk DMX-adresse følger ikke med.
+- ELC+-armaturmodellen må ha nok kanaler, og kanalrekkefølgen må stemme.
+  Importen lager ikke en ny DMX-kanalprofil automatisk.
+- Under Armaturmodeller er det fortsatt en snarvei som åpner denne
+  siden med den aktuelle modellen i søkefeltet.
+
+TESTING
+52 automatiske tester bestått: 11 nye tester for import/eksport og
+41 eksisterende for intervaller, RGBW, strobe, oppstart og modellmigrering.
+Testene undersøker blant annet lagring/gjenåpning, kanalmapping, backup,
+tilbakerulling ved importfeil, ugyldige filer, avbrutt import,
+navigasjon og knappelogikk. Native PySide6-vinduer er ikke kjørt i
+testmiljøet, siden PySide6 ikke er installert her.
