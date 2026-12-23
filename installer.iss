@@ -18,6 +18,7 @@ WizardStyle=modern
 UninstallDisplayIcon={app}\ELC+.ico
 SetupIconFile=ELC+.ico
 
+
 [Languages]
 Name: "norwegian"; MessagesFile: "compiler:Languages\Norwegian.isl"
 
