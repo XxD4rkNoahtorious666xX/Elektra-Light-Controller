@@ -1,0 +1,141 @@
+name: Elektra - bygg og publiser
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Én kjøring per programrepo. Vent på tidligere push, ikke avbryt.
+concurrency:
+  group: elektra-publish-main
+  queue: max
+
+env:
+  PROGRAM_ID: elc
+  PYTHON_VERSION: '3.12'
+  INSTALLER_SCRIPT: installer.iss
+  VERSION_FILE: version.txt
+  OUTPUT_DIR: Output
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      skip: ${{ steps.version.outputs.skip }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Hent katalog og bestem versjon
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.ELEKTRA_PUBLISH_TOKEN }}
+        run: python .github/scripts/elektra_ci.py plan --id "$PROGRAM_ID" --out ci-plan/plan.json
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.skip != 'true'
+        with:
+          name: elektra-plan
+          path: ci-plan/plan.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.skip == 'false'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: elektra-plan
+          path: ci-plan
+      - name: Installer Inno Setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+          )
+          $compiler = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $compiler) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup-installering feilet" }
+            $compiler = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $compiler) { throw "Finner ikke ISCC.exe" }
+          Split-Path $compiler | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Sett versjon i installasjonsfiler
+        shell: pwsh
+        run: |
+          python .github/scripts/elektra_ci.py prepare --plan ci-plan/plan.json --iss "$env:INSTALLER_SCRIPT" --version-file "$env:VERSION_FILE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Bygg med eksisterende build.bat
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath "build.bat" -PathType Leaf)) { throw "Mangler build.bat" }
+          # Dette er en midlertidig runner. Fjern eventuelt gamle genererte installere.
+          if (Test-Path -LiteralPath $env:OUTPUT_DIR) {
+            Get-ChildItem -LiteralPath $env:OUTPUT_DIR -File -Filter "*.exe" | Remove-Item -Force
+          }
+          cmd.exe /d /c "build.bat < nul"
+          if ($LASTEXITCODE -ne 0) { throw "build.bat feilet med kode $LASTEXITCODE" }
+      - name: Kontroller ny installer og versjon
+        shell: pwsh
+        run: |
+          $plan = Get-Content ci-plan/plan.json -Raw | ConvertFrom-Json
+          $files = @(Get-ChildItem -LiteralPath $env:OUTPUT_DIR -File -Filter "*.exe")
+          if ($files.Count -ne 1) { throw "Forventet nøyaktig én ny installer i $env:OUTPUT_DIR" }
+          $info = $files[0].VersionInfo
+          $actual = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+          if ($actual -ne "$($plan.version).0") { throw "Installerversjon $actual stemmer ikke med $($plan.version).0" }
+          New-Item -ItemType Directory -Force ci-installer | Out-Null
+          Copy-Item -LiteralPath $files[0].FullName -Destination "ci-installer/$($plan.id)_Setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elektra-installer
+          path: ci-installer/*.exe
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: elektra-plan
+          path: ci-plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: elektra-installer
+          path: ci-installer
+      - name: Last opp release, verifiser og oppdater katalog
+        env:
+          GH_TOKEN: ${{ secrets.ELEKTRA_PUBLISH_TOKEN }}
+        run: python .github/scripts/elektra_ci.py publish --plan ci-plan/plan.json --asset "ci-installer/${PROGRAM_ID}_Setup.exe"
