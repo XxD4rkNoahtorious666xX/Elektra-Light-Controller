@@ -235,12 +235,29 @@ def release_asset(data, path):
     sha, size = measure(path)
     expected = marker(data, sha, size)
     release = find_release(tag)
+    release = find_release(tag)
+
     if not release:
-        gh("release", "create", tag, "--repo", "github.com/" + REPO, "--target", "main",
-           "--draft", "--title", f"{data['name']} {data['version']}", "--notes", expected)
-        release = find_release(tag)
-        if not release:
-            raise RuntimeError("Finner ikke den opprettede releasen.")
+        result = gh(
+            "api",
+            "--hostname", "github.com",
+            "--method", "POST",
+            f"repos/{REPO}/releases",
+            "-f", f"tag_name={tag}",
+            "-f", "target_commitish=main",
+            "-f", f"name={data['name']} {data['version']}",
+            "-f", f"body={expected}",
+            "-F", "draft=true"
+        )
+
+        release = json.loads(result)
+
+        if not release.get("id"):
+            raise RuntimeError(
+                f"Kunne ikke opprette release: {tag}"
+            )
+
+        print(f"Opprettet release: {tag}, ID: {release['id']}")
     body = (release.get("body") or "").strip()
     prefix = f"Elektra CI: {data['source_repository']}@{data['source_commit']}\n"
     if not body.startswith(prefix):
@@ -255,7 +272,13 @@ def release_asset(data, path):
             raise RuntimeError("Eksisterende release mangler korrekt fil. Sjekk draft før nytt forsøk.")
         gh("release", "upload", tag, str(path), "--repo", "github.com/" + REPO)
     # Les asset-ID fra draften og last ned den AKTUELLE GitHub-filen.
-    release = find_release(tag)
+    release = json.loads(
+        gh(
+            "api",
+            "--hostname", "github.com",
+            f"repos/{REPO}/releases/{release['id']}"
+        )
+    )
     assets = [a for a in release.get("assets", []) if a["name"] == path.name]
     if len(assets) != 1 or assets[0].get("state") != "uploaded":
         raise RuntimeError("Installer mangler eller er ikke ferdig opplastet.")
