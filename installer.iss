@@ -28,7 +28,6 @@ Name: desktopicon; Description: "Opprett snarvei på skrivebordet"; Flags: unche
 Source: "dist\Elektra Light Controller Qt\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "ELC+.ico"; DestDir: "{app}"; Flags: ignoreversion
 
-
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\ELC+.ico"; IconIndex: 0; AppUserModelID: "{#MyAppModelId}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\ELC+.ico"; IconIndex: 0; AppUserModelID: "{#MyAppModelId}"; Tasks: desktopicon
