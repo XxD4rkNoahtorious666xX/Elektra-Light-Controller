@@ -94,14 +94,14 @@ p{color:var(--muted);line-height:1.5}#message{margin-top:15px;color:${WEB_MESSAG
 @media(min-width:600px){main{padding-top:30px}.control{min-height:108px}}
 """)
 
-LOGIN_HTML = """<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELC+ Mobil</title>""" + WEB_HEAD + """<style>""" + STYLE + """</style></head>
-<body><main><form class="login" id="login"><h1>ELC+ Mobil</h1><label for="code">Webkode</label><input id="code" type="password" required autocomplete="current-password" autocapitalize="off" autocorrect="off" maxlength="64"><button type="submit">Koble til</button><p id="error" role="alert"></p></form></main>
+LOGIN_HTML = """<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELC+</title>""" + WEB_HEAD + """<style>""" + STYLE + """</style></head>
+<body><main><form class="login" id="login"><h1>ELC+</h1><label for="code">Webkode</label><input id="code" type="password" required autocomplete="current-password" autocapitalize="off" autocorrect="off" maxlength="64"><button type="submit">Koble til</button><p id="error" role="alert"></p></form></main>
 <script>
 document.querySelector('#login').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json','X-ELC-Web':'1'},body:JSON.stringify({code:document.querySelector('#code').value})});const j=await r.json();if(!j.success)throw Error(j.error);location.replace('/')}catch(err){document.querySelector('#error').textContent=err.message||'Tilkobling mislyktes'}finally{b.disabled=false}};
 </script></body></html>"""
 
-APP_HTML = """<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ELC+ Mobil</title>""" + WEB_HEAD + """<style>""" + STYLE + """</style></head>
-<body><main><header><h1>ELC+ Mobil</h1><span id="status" role="status">Kobler til</span></header><div id="buttons"></div><div id="message" role="alert"></div></main>
+APP_HTML = """<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ELC+</title>""" + WEB_HEAD + """<style>""" + STYLE + """</style></head>
+<body><main><header><h1>ELC+</h1><span id="status" role="status">Kobler til</span></header><div id="buttons"></div><div id="message" role="alert"></div></main>
 <script>
 const root=document.querySelector('#buttons'), statusEl=document.querySelector('#status'), msg=document.querySelector('#message');
 const tab=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');

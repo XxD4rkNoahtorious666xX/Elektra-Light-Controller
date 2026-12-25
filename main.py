@@ -46,7 +46,7 @@ def set_application_icon(app):
         app.setWindowIcon(icon)
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description="Elektra Light Controller – PySide6")
+    parser=argparse.ArgumentParser(description="Elektra Light Controller")
     parser.add_argument("--simulate","--simuler",action="store_true",help="No physical USB or WLED output; use separate test project by default")
     parser.add_argument("--data-dir",type=Path,help="Separate directory containing data.json and optional configs")
     args=parser.parse_args(argv)

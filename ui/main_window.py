@@ -192,7 +192,7 @@ class _SidebarStatus(q.Label):
 
 class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, EffectPages, MacroPages, MonitorPages, SettingsPages, ImportExportPages, ConnectionPages, RoomPlanPages, q.Window):
     def __init__(self):
-        super().__init__(); self.title('ELC+ · PySide6' + (' · SIMULERING' if SIMULATE else '')); self.geometry('1200x800'); self.minsize(850,600)
+        super().__init__(); self.title('ELC+' + (' · SIMULERING' if SIMULATE else '')); self.geometry('1200x800'); self.minsize(850,600)
         # Content must scroll instead of enlarging the top-level window.
         self.layout().setSizeConstraint(W.QLayout.SizeConstraint.SetNoConstraint)
         self._window_bounds_enabled=False; self._window_fit_pending=False; self._window_fit_running=False
@@ -260,7 +260,7 @@ class MainWindow(EngineMixin, FixturePages, ControlPages, SceneSequencePages, Ef
         BASE_DIR = getattr(sys, "_MEIPASS", str(PROJECT_DIR))
         self.iconbitmap(os.path.join(BASE_DIR, "ELC+.ico"))
 
-        self.title('ELC+ · PySide6' + (' · SIMULERING' if SIMULATE else ''))
+        self.title('ELC+' + (' · SIMULERING' if SIMULATE else ''))
         self.geometry('1200x800')
         self.minsize(850,600)
         self.dmx_output = SimDMXOutput(hz=25) if SIMULATE else DMXOutput(hz=25)
